@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { GraphState } from '../graphState.js';
+import { GRAPH_INPUT_FIELDS } from '../graphInput.js';
 import { getGraphApp, listGraphs } from '../registry.js';
 
 // LangGraph silently drops any input or node output key that isn't a state
@@ -16,5 +17,9 @@ describe('shared graph state', () => {
   it.each(listGraphs())('%s uses exactly the shared state channels', async (name) => {
     const app = await getGraphApp(name);
     expect(Object.keys(app.builder.channels).sort()).toEqual(sharedChannels);
+  });
+
+  it.each(GRAPH_INPUT_FIELDS)('input field %s has a state channel', (field) => {
+    expect(sharedChannels).toContain(field);
   });
 });

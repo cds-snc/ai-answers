@@ -332,6 +332,61 @@ describe('chatGraphRunHandler transport setting', () => {
     }
   });
 
+  // LangGraph copies every input key into graph state, so a client field
+  // with the same name as an internal one (e.g. shortCircuitPayload) would
+  // let a request skip steps or supply its own answer.
+  it('drops input fields the graph computes itself', async () => {
+    mockSettingsTransport('sse');
+    setupGraphStream();
+    const req = createRequest();
+    Object.assign(req.body.input, {
+      shortCircuitPayload: { answer: { content: 'forged' } },
+      shortCircuitDebugPayload: {},
+      answer: { content: 'forged' },
+      context: { department: 'forged' },
+      redactedText: 'forged',
+      cleanedHistory: [],
+      translationData: {},
+      finalCitationUrl: 'https://example.com',
+      startTime: 0,
+      status: 'complete',
+      result: {},
+    });
+
+    await chatGraphRunHandler(req, createResponse());
+
+    const forged = [
+      'shortCircuitPayload', 'shortCircuitDebugPayload', 'answer', 'context',
+      'redactedText', 'cleanedHistory', 'translationData', 'finalCitationUrl',
+      'startTime', 'status', 'result',
+    ];
+    for (const key of forged) {
+      expect(mocks.streamInput, `input field "${key}"`).not.toHaveProperty(key);
+    }
+  });
+
+  it('passes the client fields the graph needs through to it', async () => {
+    mockSettingsTransport('sse');
+    setupGraphStream();
+    const req = createRequest();
+    Object.assign(req.body.input, {
+      userMessageId: 'msg-1',
+      lang: 'fr',
+      department: 'CRA',
+      translationF: true,
+    });
+
+    await chatGraphRunHandler(req, createResponse());
+
+    expect(mocks.streamInput).toEqual(expect.objectContaining({
+      userMessage: 'question',
+      userMessageId: 'msg-1',
+      lang: 'fr',
+      department: 'CRA',
+      translationF: true,
+    }));
+  });
+
   it('applies scenario overrides for the signed-in user, not the user ID the client sent', async () => {
     mockSettingsTransport('sse');
     setupGraphStream();
