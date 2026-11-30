@@ -1,5 +1,28 @@
 # Changelog
 
+## [1.215.0](https://github.com/cds-snc/ai-answers/compare/v1.214.4...v1.215.0) (2026-11-30)
+
+
+### Features
+
+* API for editing expert evaluations ([29c6a59](https://github.com/cds-snc/ai-answers/commit/29c6a59e1ee022751eed1471c000e01a8869dcb9))
+* edit expert evaluations from the review panel ([9b74633](https://github.com/cds-snc/ai-answers/commit/9b74633e19258db069780d9c19a12cf078419ff4))
+* referring url blocking ([3142681](https://github.com/cds-snc/ai-answers/commit/31426812c4cc4688ab09768d781e928257182207))
+
+
+### Bug Fixes
+
+* count only filled sentence slots when scoring; note delete recovery relies on backups ([647d548](https://github.com/cds-snc/ai-answers/commit/647d548da52da19d5eeddeb077b5a515007f6fb3))
+* provision FP_PEPPER in SSM, ECS and PR previews (AIA-019) ([ea9e68d](https://github.com/cds-snc/ai-answers/commit/ea9e68d3e90679795fcb82b4e9c74409a202daa5))
+* provision FP_PEPPER in SSM, ECS and PR previews (AIA-019) ([0b22c03](https://github.com/cds-snc/ai-answers/commit/0b22c03a085d2d568eac5b30e159b2321cf77bea))
+* skip blank sentence slots in the expert evaluation edit form ([291395b](https://github.com/cds-snc/ai-answers/commit/291395be07970e928fd431c1813e3b3ad0a3663c))
+* store only site domain for rejected referrers ([a294ccb](https://github.com/cds-snc/ai-answers/commit/a294ccb4a47cbf5b716abb1bdfb827442d3e6a1c))
+
+
+### Documentation
+
+* update re refs ([0bfbf7e](https://github.com/cds-snc/ai-answers/commit/0bfbf7eac18d99e6f19f14779acd227e0b0d4c6f))
+
 ## [1.214.4](https://github.com/cds-snc/ai-answers/compare/v1.214.3...v1.214.4) (2026-11-26)
 
 
