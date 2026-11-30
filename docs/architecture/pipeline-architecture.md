@@ -170,7 +170,9 @@ The graph maintains state across all nodes with these key fields:
   referringUrl: string,          // Page URL where question was asked. Normalized at entry
                                  //   by api/util/referring-url.js (http(s) only, query
                                  //   stripped, anchor kept only if section-like,
-                                 //   ≤500 chars) or '' (AIA-006)
+                                 //   ≤500 chars) or '' (AIA-006). For signed-out
+                                 //   visitors, also '' unless it is a GC page
+                                 //   (api/util/govHost.js); admins/partners keep any host
   selectedAI: string,            // AI provider (openai, azure, anthropic)
   translationF: boolean,         // Translation function enabled
   searchProvider: string,        // Search provider (canadaCa, google)
@@ -322,21 +324,36 @@ blocked questions are never stored (AIA-018). The trade-off: the logs show which
 languages are blocked, but not enough to judge whether a block was a false positive.
 
 The same rule covers every log written before `postTranslateGuard` finishes, since any
-of those questions may still be blocked. The `node:redact output` and
-`node:translate input` events carry no question text, and the translation service's
-"coerced to no-op" log records languages only. Dropping the question text costs little
-for debugging: every stage-1 redaction blocks, so any question that gets past `redact`
-is unchanged, and it is saved with the interaction if it is answered. One thing is
-lost: when the translation model rewrites a question in the same language (for
-example, it follows an instruction embedded in the question), that rewrite is
-discarded and is no longer logged, so there is no record of what the model produced.
-Translation logs
-are filed under the real `chatId`, which `TranslationAgentService.translateQuestion`
-requires (there is no shared fallback bucket).
-`blockedQuestionLogs.security.test.js` runs every graph through each block type after
-`redact`. It runs everything except the model call itself (agent orchestrator,
+of those questions may still be blocked. Every graph builds its `redact` and `translate`
+nodes from the shared factories in `agents/graphs/nodes/questionNodes.js`, so the rule
+lives in one place and a new graph gets it without code of its own. The
+`node:redact output` and `node:translate input` events carry no question text, and the
+translation service's "coerced to no-op" log records languages only. Dropping the
+question text costs little for debugging: every stage-1 redaction blocks, so any
+question that gets past `redact` is unchanged, and it is saved with the interaction if
+it is answered.
+
+When the translation model rewrites a question in the same language (for example, it
+follows an instruction embedded in the question), the service discards the rewrite and
+passes the original on. The rewrite is deliberately never logged, not even after the
+guard passes: it is model output that no guardrail has checked, and it could turn
+spelled-out or obfuscated PII into a readable form. The cost is that there is no record
+of what the model produced when it followed an embedded instruction.
+
+Translation logs are filed under the real `chatId`, which
+`TranslationAgentService.translateQuestion` requires (there is no shared fallback
+bucket).
+`blockedQuestionLogs.security.test.js` runs every registered graph (from
+`listGraphs()`, through `getGraphApp()` as production does) through each block type
+after `redact`. It runs everything except the model call itself (agent orchestrator,
 translation and PII services, strategies), and fails if any log call contains the
-question text or is filed under a different chat.
+question text or is filed under a different chat. It also runs a question that passes
+every guardrail, stopped after `translate`: no log before `node:translate output` may
+contain the question, and `node:translate output` does — the question may appear only
+after the guard. A same-language rewrite never appears in any log, whether the
+question is blocked or passes. A guard test fails if a graph module in
+`agents/graphs/` is not registered, since an unregistered graph would escape these
+runs.
 
 ---
 
@@ -547,6 +564,11 @@ variants this is SKIPPED on a match, because the `shortCircuit` node already per
    [After the Answer](#after-the-answer-evaluation-and-the-feedback-loop)
 
 **Metadata Tracked:**
+- Referring URL, and `rejectedReferrerHost`: the site's domain only (e.g. `example.com`) of a non-GC referrer dropped
+  for a signed-out visitor at the entry point (AIA-006). It is not graph state: it travels on
+  the `graphRequestContext` store and `GraphWorkflowHelper.persistInteraction` adds it, so every
+  graph saves it. Counted on the partner dashboard
+  ([plan](../plans/referring-url-host-allowlist.md))
 - Response time
 - Search provider used
 - AI model used
@@ -753,6 +775,37 @@ Only after step 3 can the Q/A be returned by `matchQuestions` and reach the
 `similarQuestions` node. Note the timestamp used downstream is `expertFeedback.createdAt`,
 written here at evaluation time — which is why the 365-day recency filter measures the age
 of the *judgement*, not of the conversation.
+
+Editing an evaluation
+([`api/feedback/feedback-update-expert.js`](../../api/feedback/feedback-update-expert.js))
+updates the same `ExpertFeedback` document in place — its author or an admin in the AI Answers
+QA group can edit (the rule is
+[`api/util/expert-feedback-access.js`](../../api/util/expert-feedback-access.js), sent to the
+screen as `canEdit` by `feedback-get-expert`). `expertEmail`, `type` and `createdAt` are kept;
+the editor and time go in `lastEditedBy`/`lastEditedAt`. It re-runs step 2, then
+`VectorService.updateExpertFeedbackMetadata` updates the entries already registered in step 3
+rather than adding new ones. Auto-evals (`type: 'ai'`) can't be edited.
+
+The "never stale" toggle and deleting an evaluation go through the same
+`updateExpertFeedbackMetadata` (delete passes no feedback, which drops the interaction's
+entries), so the in-memory `IMVectorService` never keeps serving a changed or deleted
+evaluation. `DocDBVectorService` reads the `Embedding` metadata directly, so it's a no-op there.
+
+Creating and editing an evaluation accept only the form's rating options. The server works out
+`totalScore` and the `feedback` label itself
+([`api/util/expert-feedback-scoring.js`](../../api/util/expert-feedback-scoring.js)), ignoring any
+values in the request, and 100 is the only score labelled `positive`. Creating never replaces an
+existing evaluation: a second save returns 409 `EXPERT_FEEDBACK_ALREADY_EXISTS`.
+
+Each edit that changes something also saves the old values of the changed fields, with the editor,
+to [`models/expertFeedbackRevision.js`](../../models/expertFeedbackRevision.js), so it can be undone
+by hand. Nothing reads this collection to build answers or search data. It's kept if the evaluation
+is deleted and removed with its interaction.
+
+Edit and "never stale" sync through
+[`api/util/expert-feedback-sync.js`](../../api/util/expert-feedback-sync.js), which re-reads the
+evaluation first. This makes it unlikely, but not impossible, that an edit or delete landing at
+the same moment gets overwritten with older values.
 
 Older interactions are brought up to date by the backfill job
 ([`services/EmbeddingMetadataBackfillJobService.js`](../../services/EmbeddingMetadataBackfillJobService.js),

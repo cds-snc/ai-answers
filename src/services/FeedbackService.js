@@ -27,14 +27,21 @@ class FeedbackService {
       body: JSON.stringify({ chatId, interactionId, expertFeedback: formattedExpertFeedback })
     });
     if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.message || 'Failed to persist expert feedback');
+      const data = await response.json();
+      const err = new Error(data.message || 'Failed to persist expert feedback');
+      if (data.code) err.code = data.code;
+      throw err;
     }
     return await response.json();
   }
 
   static async persistPublicFeedback({ chatId, interactionId, publicFeedback }) {
-    if (!chatId || !interactionId || !publicFeedback) {
+    // The chat page's message id is a counter. The interaction stores it
+    // as a string, and the feedback endpoint only accepts a string.
+    const persistedInteractionId = typeof interactionId === 'number' && Number.isFinite(interactionId)
+      ? String(interactionId)
+      : interactionId;
+    if (!chatId || !persistedInteractionId || !publicFeedback) {
       throw new Error('Missing required fields');
     }
     // Format public feedback fields as in DataStoreService
@@ -50,13 +57,21 @@ class FeedbackService {
       },
       body: JSON.stringify({
         chatId,
-        interactionId,
+        interactionId: persistedInteractionId,
         publicFeedback: formattedPublicFeedback
       })
     });
     if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.message || 'Failed to persist public feedback');
+      // The form treats 409 as a saved answer: a public feedback document
+      // is already stored. The message alone cannot tell that from a failed save.
+      let message = 'Failed to persist public feedback';
+      try {
+        const body = await response.json();
+        if (body && body.message) message = body.message;
+      } catch { /* non-JSON body */ }
+      const error = new Error(message);
+      error.status = response.status;
+      throw error;
     }
     return await response.json();
   }
@@ -99,6 +114,25 @@ class FeedbackService {
     const data = await response.json();
     if (!response.ok) {
       throw new Error(data.error || 'Failed to delete expert feedback');
+    }
+    return data;
+  }
+
+  // expertFeedbackId + expectedLastEditedAt: the evaluation this form loaded.
+  // The server refuses the save (EXPERT_FEEDBACK_CONFLICT) if someone else
+  // edited it since, rather than overwrite their changes.
+  static async updateExpertFeedback({ interactionId, expertFeedbackId, expectedLastEditedAt = null, expertFeedback }) {
+    if (!interactionId || !expertFeedbackId || !expertFeedback) throw new Error('Missing required fields');
+    const response = await AuthService.fetch(getApiUrl('feedback-update-expert'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ interactionId, expertFeedbackId, expectedLastEditedAt, expertFeedback })
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      const err = new Error(data.message || 'Failed to update expert feedback');
+      if (data.code) err.code = data.code;
+      throw err;
     }
     return data;
   }

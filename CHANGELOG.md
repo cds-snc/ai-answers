@@ -1,5 +1,57 @@
 # Changelog
 
+## [1.215.1](https://github.com/cds-snc/ai-answers/compare/v1.215.0...v1.215.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* fail closed when FP_PEPPER is unset (AIA-019) ([8181da5](https://github.com/cds-snc/ai-answers/commit/8181da556785e76c1a873274d749c6346fa2b524))
+
+## [1.215.0](https://github.com/cds-snc/ai-answers/compare/v1.214.4...v1.215.0) (2026-11-30)
+
+
+### Features
+
+* API for editing expert evaluations ([29c6a59](https://github.com/cds-snc/ai-answers/commit/29c6a59e1ee022751eed1471c000e01a8869dcb9))
+* edit expert evaluations from the review panel ([9b74633](https://github.com/cds-snc/ai-answers/commit/9b74633e19258db069780d9c19a12cf078419ff4))
+* referring url blocking ([3142681](https://github.com/cds-snc/ai-answers/commit/31426812c4cc4688ab09768d781e928257182207))
+
+
+### Bug Fixes
+
+* count only filled sentence slots when scoring; note delete recovery relies on backups ([647d548](https://github.com/cds-snc/ai-answers/commit/647d548da52da19d5eeddeb077b5a515007f6fb3))
+* provision FP_PEPPER in SSM, ECS and PR previews (AIA-019) ([ea9e68d](https://github.com/cds-snc/ai-answers/commit/ea9e68d3e90679795fcb82b4e9c74409a202daa5))
+* provision FP_PEPPER in SSM, ECS and PR previews (AIA-019) ([0b22c03](https://github.com/cds-snc/ai-answers/commit/0b22c03a085d2d568eac5b30e159b2321cf77bea))
+* skip blank sentence slots in the expert evaluation edit form ([291395b](https://github.com/cds-snc/ai-answers/commit/291395be07970e928fd431c1813e3b3ad0a3663c))
+* store only site domain for rejected referrers ([a294ccb](https://github.com/cds-snc/ai-answers/commit/a294ccb4a47cbf5b716abb1bdfb827442d3e6a1c))
+
+
+### Documentation
+
+* update re refs ([0bfbf7e](https://github.com/cds-snc/ai-answers/commit/0bfbf7eac18d99e6f19f14779acd227e0b0d4c6f))
+
+## [1.214.4](https://github.com/cds-snc/ai-answers/compare/v1.214.3...v1.214.4) (2026-11-26)
+
+
+### Bug Fixes
+
+* harden public feedback save races and inline save errors ([1eea5a2](https://github.com/cds-snc/ai-answers/commit/1eea5a2f6c5279b640fee0ead2641df80acb45cb))
+* link public feedback with a conditional update ([64cd558](https://github.com/cds-snc/ai-answers/commit/64cd558bbb9787656e85f45bc20a85d0c4d1dcb7))
+* record public feedback once, only for the chat session (AIA-023) ([73fb51b](https://github.com/cds-snc/ai-answers/commit/73fb51bf657367ef64bcc379669eb6f0c8a1d899))
+* retry public feedback save when chat is not stored yet ([7908a33](https://github.com/cds-snc/ai-answers/commit/7908a33e45b40a4135405413c8f0e9f99c8ec258))
+* store public feedback reason keys and recover dangling save pointers ([2ffa348](https://github.com/cds-snc/ai-answers/commit/2ffa348eb01719d14f6adbe063e6721c6c263c43))
+
+
+### Documentation
+
+* correct the batch-history and registry-name comments ([e315973](https://github.com/cds-snc/ai-answers/commit/e31597347bf36f5f1c5ad83688339fc4de9ae6de))
+
+
+### Code Refactoring
+
+* share the redact and translate nodes across all graphs (AIA-018) ([5a41ac5](https://github.com/cds-snc/ai-answers/commit/5a41ac54563a69154d3e7c3807e681d8ac53739f)), closes [#2056](https://github.com/cds-snc/ai-answers/issues/2056)
+* share the redact and translate nodes across all graphs (AIA… ([35a8334](https://github.com/cds-snc/ai-answers/commit/35a833467c17f416bdfcb1780876943f44b9c49c))
+
 ## [1.214.3](https://github.com/cds-snc/ai-answers/compare/v1.214.2...v1.214.3) (2026-11-26)
 
 

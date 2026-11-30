@@ -2,9 +2,6 @@ import ChatSessionService from '../services/ChatSessionService.js';
 import ChatSessionMetricsService from '../services/ChatSessionMetricsService.js';
 import { v4 as uuidv4 } from 'uuid';
 import ConversationIntegrityService from '../services/ConversationIntegrityService.js';
-import crypto from 'crypto';
-
-const fingerprintPepper = process.env.FP_PEPPER || 'dev-pepper';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Helper: Check if the user is authenticated
@@ -69,7 +66,7 @@ async function saveChatIdToSession(req, chatId) {
 // ─────────────────────────────────────────────────────────────────────────────
 // Helper: Check if a chatId already belongs to this session
 // ─────────────────────────────────────────────────────────────────────────────
-function chatIdBelongsToSession(req, chatId) {
+export function chatIdBelongsToSession(req, chatId) {
   return Boolean(
     chatId &&
     req.session &&
