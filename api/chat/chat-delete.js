@@ -44,7 +44,7 @@ async function deleteChatHandler(req, res) {
 
 		const chat = await Chat.findOne({ chatId });
 		if (!chat) {
-			return res.status(404).json({ message: 'Chat not found' });
+			return res.status(404).json({ message: 'Chat not found', code: 'notFound' });
 		}
 
 		const refusal = await whyCannotDeleteChat(req.user, chat);

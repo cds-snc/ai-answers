@@ -115,7 +115,7 @@ If the error text varies per failure, `useState` is fine but `errorCount` still 
 **Never show a raw `err.message`/`error.message` directly to the user.** It's untranslated English from a JS `Error`/`fetch()` rejection, often irrelevant. `err.message || t('fallback')` doesn't help — `.message` is always truthy. Two alternatives:
 
 1. **A stable backend `code`, not free text**, mapped to a `t()` key via `resolveErrorMessage()` (`src/utils/errorCodeMessage.js`; `BatchUpload.js` is the reference).
-2. **Wrap the raw detail in `<code lang="en">`** inside an otherwise-translated template when the detail is genuinely useful (admin/diagnostic tooling): AT pronounces it as English and `global.css`'s `code {}` gives monospace for free. See `DeleteChatSection.js`'s `resolveLook()`. A `t()` string with `.replace('{placeholder}', …)` is *not* equivalent — a plain string can't carry `lang="en"`.
+2. **Wrap the raw detail in `<code lang="en">`** inside an otherwise-translated template when the detail is genuinely useful (admin/diagnostic tooling): AT pronounces it as English and `global.css`'s `code {}` gives monospace for free. See `VectorPage.js`'s `renderDocdb8Error()`. A `t()` string with `.replace('{placeholder}', …)` is *not* equivalent — a plain string can't carry `lang="en"`.
 
 **For the `{ prefix, suffix, detail, isError }` shape, use `src/hooks/useErrorStatus.js`**: `const { buildErrorStatus, renderStatusMessage } = useErrorStatus(t);` once per page. `buildErrorStatus(key, error, otherPlaceholders)` takes the raw error object; `renderStatusMessage(status, successVariant)` renders it (`successVariant` defaults to `'success'`; pass `'info'` for a neutral confirmation). `DatabasePage.js` and `SettingsPage.js` use it — don't rebuild it inline.
 

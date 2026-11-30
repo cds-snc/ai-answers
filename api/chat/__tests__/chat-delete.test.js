@@ -93,6 +93,15 @@ describe('chat-delete', () => {
     expect(await Chat.findById(chat._id)).toBeNull();
   });
 
+  it('answers 404 with code notFound for a chat that does not exist', async () => {
+    const admin = await signedIn('admin@example.com', 'admin');
+
+    const res = await runDelete('abcdef12-3456-4789-8abc-def012345678', admin);
+
+    expect(res.statusCode).toBe(404);
+    expect(res.payload.code).toBe('notFound');
+  });
+
   it('refuses a partner deleting someone else\'s chat, and changes nothing', async () => {
     const partner = await signedIn('partner@example.com', 'partner');
     const docs = await chatFor(new mongoose.Types.ObjectId(), null);

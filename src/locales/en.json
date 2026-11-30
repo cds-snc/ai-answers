@@ -1114,7 +1114,7 @@
       "loading": "Deleting...",
       "notFound": "Cannot delete chat: ID not found.",
       "success": "{chatId} deleted successfully.",
-      "error": "Failed to delete chat: {error}",
+      "failed": "Could not delete the chat. Try again.",
       "notOwnChat": "You can't delete this chat because you didn't create it.",
       "othersEvaluations": "You can't delete this chat because it would also delete someone else's evaluation."
     },
