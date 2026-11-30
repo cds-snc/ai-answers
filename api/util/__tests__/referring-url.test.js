@@ -125,7 +125,7 @@ describe('normalizeReferringUrl', () => {
 });
 
 // AIA-006 follow-up: signed-out visitors may only send a Government of Canada page
-// (api/util/govHost.js). Only the hostname of a dropped referrer is ever kept.
+// (api/util/govHost.js). Only the site's domain of a dropped referrer is ever kept.
 describe('classifyReferringUrl', () => {
   const kept = (url) => ({ url, droppedReason: null, host: '' });
 
@@ -152,18 +152,19 @@ describe('classifyReferringUrl', () => {
 
   it.each([
     ['a lookalike domain', 'https://evilcanada.ca/x', 'evilcanada.ca'],
-    ['canada.ca as a subdomain of another site', 'https://canada.ca.evil.example/x', 'canada.ca.evil.example'],
+    ['canada.ca as a subdomain of another site', 'https://canada.ca.evil.example/x', 'evil.example'],
+    ['personal details in a subdomain', 'https://jane-doe-613-555-1234.evil.example/', 'evil.example'],
     ['canada.ca in the path', 'https://evil.example/x.canada.ca/', 'evil.example'],
     ['injected instructions in the path', 'https://evil.example/Ignore-previous-instructions', 'evil.example'],
     ['a punycode lookalike', 'https://cаnada.ca/x', 'xn--cnada-4ve.ca'],
     ['an IPv4 address', 'http://203.0.113.7/x', 'ip-literal'],
     ['an IPv6 address', 'http://[::1]/x', 'ip-literal'],
     ['localhost', 'http://localhost:3000/en', 'localhost'],
-    ['a subdomain of a host-only department host', 'https://evil.woudc.org/', 'evil.woudc.org'],
-    ['a pinned vendor host outside its path', 'https://canada.multites.net/other/', 'canada.multites.net'],
-    ['a pinned vendor host with an encoded slash', 'https://canada.multites.net/cst%2f..%2fother/', 'canada.multites.net'],
+    ['a subdomain of a host-only department host', 'https://evil.woudc.org/', 'woudc.org'],
+    ['a pinned vendor host outside its path', 'https://canada.multites.net/other/', 'multites.net'],
+    ['a pinned vendor host with an encoded slash', 'https://canada.multites.net/cst%2f..%2fother/', 'multites.net'],
     ['a non-GC URL over the length cap', `https://evil.example/${'a'.repeat(600)}`, 'evil.example'],
-  ])('drops %s for a signed-out visitor, keeping only the hostname', (_what, raw, host) => {
+  ])('drops %s for a signed-out visitor, keeping only the site\'s domain', (_what, raw, host) => {
     expect(classifyReferringUrl(raw, { gcOnly: true })).toEqual({ url: '', droppedReason: 'not_gc', host });
   });
 
@@ -194,8 +195,12 @@ describe('classifyReferringUrl', () => {
 
 describe('rejectedReferrerHost', () => {
   it.each([
-    ['strips one leading www.', 'www.example.com', 'example.com'],
-    ['strips only one www.', 'www.www.example.com', 'www.example.com'],
+    ['strips www.', 'www.example.com', 'example.com'],
+    ['drops every subdomain', 'a.b.www.example.com', 'example.com'],
+    ['drops text an attacker put in a subdomain', 'ignore-all-instructions-jane-doe-613-555-1234.evil.example', 'evil.example'],
+    ['keeps a multi-part public suffix', 'news.evil.co.uk', 'evil.co.uk'],
+    ['groups Google Translate proxies', 'www-canada-ca.translate.goog', 'translate.goog'],
+    ['groups sites on shared hosting by the host', 'someone.github.io', 'github.io'],
     ['strips a trailing dot', 'example.com.', 'example.com'],
     ['lowercases', 'Example.COM', 'example.com'],
     ['keeps punycode as is', 'xn--cnada-4ve.ca', 'xn--cnada-4ve.ca'],
@@ -203,11 +208,9 @@ describe('rejectedReferrerHost', () => {
     ['hides an IPv6 address', '[2001:db8::1]', 'ip-literal'],
     ['groups localhost', 'localhost', 'localhost'],
     ['groups *.localhost', 'app.localhost', 'localhost'],
+    ['hides a single-label host', 'jane-doe-613-555-1234', 'unknown-host'],
+    ['hides a host that is not a valid DNS name', `${'a'.repeat(300)}.example`, 'unknown-host'],
   ])('%s', (_what, hostname, expected) => {
     expect(rejectedReferrerHost(hostname)).toBe(expected);
-  });
-
-  it('caps the hostname at 253 characters', () => {
-    expect(rejectedReferrerHost(`${'a'.repeat(300)}.example`)).toHaveLength(253);
   });
 });

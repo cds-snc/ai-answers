@@ -234,7 +234,7 @@ const PartnerDashboard = ({ lang = 'en' }) => {
   // Already normalized, merged and ranked server-side; scoped to the selected
   // department when a partner is applied, otherwise the global top pages.
   const topReferrals = metrics.topReferrals || [];
-  // Hostnames of non-GC referrers dropped for signed-out visitors (AIA-006),
+  // Site domains of non-GC referrers dropped for signed-out visitors (AIA-006),
   // counted by distinct conversation. Only recorded from the AIA-006 follow-up on.
   const rejectedHosts = metrics.rejectedHosts || [];
   const contentIssueChats = metrics.contentIssueChats || [];
@@ -580,7 +580,7 @@ const PartnerDashboard = ({ lang = 'en' }) => {
 
       {/* Rejected referrers — directly under top referral pages. Non-GC sites
           that sent signed-out visitors; the server dropped those referrers and
-          kept only the hostname (AIA-006). Presence-gated like referrals. */}
+          kept only the site's domain (AIA-006). Presence-gated like referrals. */}
       {rejectedHosts.length > 0 && (
         <div className="dashboard-row">
           <div className="dashboard-col-third">
@@ -591,7 +591,6 @@ const PartnerDashboard = ({ lang = 'en' }) => {
               data={rejectedHosts}
               hostColLabel={t('partnerDashboard.rejectedReferrers.colHost')}
               countColLabel={t('partnerDashboard.rejectedReferrers.colCount')}
-              noDataLabel={t('partnerDashboard.rejectedReferrers.noData')}
               lang={lang}
             />
           </div>

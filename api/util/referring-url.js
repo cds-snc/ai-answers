@@ -16,13 +16,14 @@
  *   carrying data and is dropped.
  * - normalizeReferringUrl accepts any host: admins/partners test department matching
  *   against non-GC URLs (see src/utils/chat/referringUrl.js). classifyReferringUrl with
- *   gcOnly (signed-out visitors) also drops non-GC hosts, keeping only the hostname so
- *   the partner dashboard can count where those visitors came from.
+ *   gcOnly (signed-out visitors) also drops non-GC hosts, keeping only the site's domain
+ *   so the partner dashboard can count where those visitors came from.
  *
  * Normalize once at each entry point and reuse the result — later consumers (e.g. a
  * portal/host match) should rely on this value rather than re-parsing the raw input.
  */
 
+import { getDomain } from 'tldts';
 import { parseHttpUrl } from './parseHttpUrl.js';
 import { isGovernmentLocation } from './govHost.js';
 
@@ -60,30 +61,32 @@ function decodeReadableNonAscii(href) {
   });
 }
 
-// Longest valid DNS name.
-const MAX_HOST_LENGTH = 253;
 const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/;
 
 /**
- * The only form of a rejected referrer that is ever logged, stored or shown. Never the
- * URL: its path can carry injected text or PII. Takes the WHATWG hostname, which is
- * already lowercase, punycoded and has IPv4 in dotted-decimal form.
+ * The only form of a rejected referrer that is ever logged, stored or shown: the site's
+ * registrable domain (public suffix + one label, e.g. evil.example, evil.co.uk). Never
+ * the URL, whose path can carry injected text or PII, and never the full hostname:
+ * anyone can put any text in a subdomain for free, and random subdomains would split
+ * one site into many dashboard rows. Takes the WHATWG hostname, which is already
+ * lowercase, punycoded and has IPv4 in dotted-decimal form.
  *
  * - IP literals become 'ip-literal' and localhost becomes 'localhost', so no address
  *   is kept.
- * - One trailing dot and one leading `www.` are dropped, so www.example.com and
- *   example.com count as one source.
+ * - A host with no registrable domain (a single label, or not a valid DNS name)
+ *   becomes 'unknown-host', since its only label is free text.
+ * - Shared hosting counts as the host (someone.github.io → github.io), as do Google
+ *   Translate proxies of any site (→ translate.goog).
  * - No hashing: a hash of a guessable URL can be reversed.
  *
  * @param {string} hostname a WHATWG URL hostname
  * @returns {string}
  */
 export function rejectedReferrerHost(hostname) {
-  let host = String(hostname).toLowerCase().replace(/\.$/, '');
+  const host = String(hostname).toLowerCase().replace(/\.$/, '');
   if (host.startsWith('[') || IPV4.test(host)) return 'ip-literal';
   if (host === 'localhost' || host.endsWith('.localhost')) return 'localhost';
-  if (host.startsWith('www.')) host = host.slice(4);
-  return host.slice(0, MAX_HOST_LENGTH);
+  return getDomain(host) || 'unknown-host';
 }
 
 // Normalize an already-parsed URL. Mutates `parsed` (drops the query string).
@@ -121,7 +124,7 @@ export function normalizeReferringUrl(raw) {
  * @param {{ gcOnly: boolean }} options
  * @returns {{ url: string, droppedReason: null | 'invalid' | 'not_gc', host: string }}
  *   `url` is '' whenever droppedReason is set. `host` is set only for 'not_gc', and is
- *   the normalized hostname from rejectedReferrerHost.
+ *   the site's domain from rejectedReferrerHost.
  */
 export function classifyReferringUrl(raw, { gcOnly }) {
   if (typeof gcOnly !== 'boolean') throw new TypeError('classifyReferringUrl: gcOnly must be a boolean');

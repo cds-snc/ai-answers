@@ -26,8 +26,8 @@ the redaction guardrail.
    options, admin batch CSVs).
 2. For a signed-out visitor with a non-GC referrer, the chat page should look like a direct
    visit, but the client **still sends** the referrer. The server drops it and records only the
-   hostname, so the dashboard counts every visitor, not just clients that bypass the page.
-3. Rejected referrers are counted by hostname only and shown to partners and admins in a
+   site's domain, so the dashboard counts every visitor, not just clients that bypass the page.
+3. Rejected referrers are counted by site domain only and shown to partners and admins in a
    collapsed card on the partner dashboard.
 
 ## Shipped design (PR 1: server and dashboard)
@@ -53,7 +53,9 @@ parsed hostname by exact or dot-boundary suffix. `REFERRED_PUBLIC_DOMAIN_REGEX`
 `api/chat/chat-graph-run.js` is the only entry point:
 - `gcOnly` is true unless `req.user.role` is `admin` or `partner`.
 - For `not_gc`, `input.referringUrl` becomes `''` and the server logs
-  `warn('Dropped non-GC referringUrl', chatId, { reason: 'not_gc', host, rawLength })`.
+  `info('Dropped non-GC referringUrl', chatId, { reason: 'not_gc', host, rawLength })`.
+  It is `info`, not `warn`: visitors from search engines are ordinary traffic, and the
+  dashboard already counts them.
 - For `invalid`, behaviour is the same as before (warn with `rawLength` only).
 - The graph, the stored interaction and `BlockedQueryService.record` all read
   `input.referringUrl`, so they get `''`.
@@ -62,7 +64,7 @@ parsed hostname by exact or dot-boundary suffix. `REFERRED_PUBLIC_DOMAIN_REGEX`
 
 ### Storing the host
 
-`Interaction.rejectedReferrerHost` (String, default `''`) holds the hostname only.
+`Interaction.rejectedReferrerHost` (String, default `''`) holds the site's domain only.
 
 It travels on the **request context** (`graphRequestContext` store), not on graph input.
 LangGraph state keeps only the keys a graph's `Annotation` declares, so an
@@ -74,12 +76,19 @@ save `''`.
 
 ### Hostname rules (logs, DB and dashboard)
 
-- Only the normalized hostname is ever logged, stored or shown. Never the URL, path, anchor
-  or raw input, because paths carry injected text and PII.
-- WHATWG URL hostname: lowercase, IDN as punycode (`xn--…`). One trailing dot and one leading
-  `www.` are stripped.
-- IPv4/IPv6 literals become `ip-literal`. `localhost` and `*.localhost` become `localhost`.
-- Capped at 253 characters. No hashes: a hash of a guessable URL can be reversed.
+- Only the site's registrable domain is ever logged, stored or shown: public suffix plus one
+  label, from `tldts` `getDomain` (e.g. `jane-doe-613-555-1234.evil.example` → `evil.example`,
+  `news.evil.co.uk` → `evil.co.uk`). Never the URL, path, anchor or raw input, because paths
+  carry injected text and PII. Never the full hostname either: a subdomain is free text
+  anyone can set at no cost, and random subdomains would split one site into many rows.
+  Registering a domain to plant text costs money, which is the remaining, accepted risk.
+- Input is the WHATWG URL hostname: lowercase, IDN as punycode (`xn--…`). A trailing dot is
+  stripped.
+- Shared hosting counts as the host (`someone.github.io` → `github.io`), and Google Translate
+  proxies of any site count as `translate.goog`.
+- IPv4/IPv6 literals become `ip-literal`. `localhost` and `*.localhost` become `localhost`. A
+  host with no registrable domain (one label, or not a valid DNS name) becomes `unknown-host`.
+- No hashes: a hash of a guessable URL can be reversed.
 
 ### Dashboard
 
@@ -88,7 +97,8 @@ save `''`.
   department filters as `topReferrals`. The endpoint is still `partnerOrAdmin` only.
 - `src/components/admin/dashboard/RejectedReferrersCard.js` sits under top referral pages on
   the partner dashboard. It is collapsed by default, and hosts are **plain text, not links**,
-  because the sites may be hostile.
+  because the sites may be hostile. Like top referrals, it is only shown when there is at
+  least one host, so it has no empty-state message.
 
 ### Side effects
 
@@ -96,6 +106,9 @@ save `''`.
   `referringUrl`, so they drop out of top referrals. The new card counts them by host.
 - `referredPublic` already counts only GC hosts, so `userType` doesn't change.
 - AI Answers' own EN/FR hosts are under `canada.ca`, so language-switch referrers are kept.
+  On environments not under `canada.ca` (sandbox, previews), switching language between the
+  EN and FR hosts counts the app's own domain as a rejected referrer. Accepted: it only
+  affects non-production data (see Deferred).
 - Local dev: `http://localhost` referrers are dropped for signed-out users.
 - Chats from before this change have no `rejectedReferrerHost`. The card counts from
   deploy onward.
@@ -121,6 +134,14 @@ banner and compose-box echo. The server ignores that referrer.
   signed out + GC is shown and sent; a partner role arriving after first render shows the
   banner.
 
+## Deferred: PR 1 review findings
+
+- **Self-referrals on non-production hosts.** Rejected hosts are not filtered through
+  `SELF_REFERRAL_LABELS` the way top referrals are. Only matters off `canada.ca`.
+- **Two aggregations per dashboard load.** `metrics-referrals.js` runs the date-range
+  `$lookup` of interactions twice, once per field. A `$facet` would share the stages, but
+  needs a DocumentDB 8 `explain` check first. Revisit if the partner dashboard is slow.
+
 ## Deferred: remove the `?ref=` reader from the chat page
 
 GC pages don't link to AI Answers with `?ref=`. The referring URL in real traffic is
@@ -138,16 +159,17 @@ with it) is a behaviour change, so do it as its own small PR. The admin pages th
 ## Tests (PR 1)
 
 - `api/util/__tests__/referring-url.test.js`: `classifyReferringUrl` kept / `not_gc` /
-  `invalid` cases, pinned paths (including `%2f`), and `rejectedReferrerHost` normalization.
+  `invalid` cases, pinned paths (including `%2f`), and `rejectedReferrerHost` reducing a
+  host to its registrable domain.
 - `api/chat/__tests__/chat-graph-run.test.js`: a signed-out non-GC referrer reaches the graph
-  and `BlockedQueryService` as `''`, with only the host on the request context and in the
-  warning, and no path text anywhere. Signed-out GC and admin/partner non-GC are kept.
+  and `BlockedQueryService` as `''`, with only the site's domain on the request context and
+  in the info log (no warning), and no path text anywhere. Signed-out GC and admin/partner non-GC are kept.
 - `agents/graphs/workflows/__tests__/GraphWorkflowHelper.test.js` and
   `services/__tests__/InteractionPersistenceService.test.js`: the host goes from the
   request context to the stored interaction.
 - `__tests__/integration.metrics-rejected-referrers.test.js`: distinct-conversation counts,
   date and department filters, cap of 20.
 - `src/components/admin/dashboard/__tests__/RejectedReferrersCard.test.js`: collapsed by
-  default, plain-text hosts, EN/FR labels, empty state.
+  default, plain-text hosts, EN/FR labels.
 - Manual: as admin tester in Evaluation options, a non-GC URL still applies (e.g.
   `dosimeteraudit.org/benchmark`).

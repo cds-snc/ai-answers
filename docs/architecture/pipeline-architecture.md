@@ -556,7 +556,7 @@ variants this is SKIPPED on a match, because the `shortCircuit` node already per
    [After the Answer](#after-the-answer-evaluation-and-the-feedback-loop)
 
 **Metadata Tracked:**
-- Referring URL, and `rejectedReferrerHost`: the hostname only of a non-GC referrer dropped
+- Referring URL, and `rejectedReferrerHost`: the site's domain only (e.g. `example.com`) of a non-GC referrer dropped
   for a signed-out visitor at the entry point (AIA-006). It is not graph state: it travels on
   the `graphRequestContext` store and `GraphWorkflowHelper.persistInteraction` adds it, so every
   graph saves it. Counted on the partner dashboard

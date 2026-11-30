@@ -18,7 +18,7 @@ const TOP_N = 20;
 // a partner is selected the list is scoped to that department).
 //
 // `field` is the interaction field to count: 'referringUrl' for top referrals, or
-// 'rejectedReferrerHost' for the hostnames of non-GC referrers dropped for signed-out
+// 'rejectedReferrerHost' for the site domains of non-GC referrers dropped for signed-out
 // visitors (AIA-006). `cap` bounds the rows returned.
 function buildReferralPipeline(dateFilter, extraFilters = [], departmentFilter = [], { field = 'referringUrl', cap = RAW_URL_CAP } = {}) {
   const path = `interactions.${field}`;

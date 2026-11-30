@@ -15,7 +15,6 @@ const propsFor = (locale, lang) => {
     triggerLabel: s.trigger,
     hostColLabel: s.colHost,
     countColLabel: s.colCount,
-    noDataLabel: s.noData,
     lang,
   };
 };
@@ -48,9 +47,4 @@ describe('RejectedReferrersCard', () => {
     expect(screen.getByRole('columnheader', { name: s.colCount })).toBeTruthy();
   });
 
-  it('shows the empty state when there are no hosts', () => {
-    render(<RejectedReferrersCard {...propsFor(en, 'en')} data={[]} />);
-    expect(screen.getByText(en.partnerDashboard.rejectedReferrers.noData)).toBeTruthy();
-    expect(screen.queryByRole('table')).toBeNull();
-  });
 });

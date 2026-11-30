@@ -391,7 +391,7 @@ export class GraphWorkflowHelper {
   }
 
   async persistInteraction(interactionData, user) {
-    // The hostname of a non-GC referrer dropped for a signed-out visitor is set on the
+    // The site's domain of a non-GC referrer dropped for a signed-out visitor is set on the
     // request context by api/chat/chat-graph-run.js, not on graph state, so every graph
     // and both of its persist paths (full and short-circuit) save it from here.
     const rejectedReferrerHost = graphRequestContext.getStore()?.rejectedReferrerHost || '';

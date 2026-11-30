@@ -173,7 +173,7 @@ async function handler(req, res) {
   // downstream consumer sees only a validated http(s) URL (or '').
   // Signed-out visitors may only send a Government of Canada page. Signed-in admins and
   // partners keep any host: they test department matching against non-GC pages. For a
-  // dropped non-GC referrer only the hostname is kept, for the partner dashboard's
+  // dropped non-GC referrer only the site's domain is kept, for the partner dashboard's
   // rejected-referrers count — never the URL, whose path can carry injected text or PII.
   const rawReferringUrl = input.referringUrl;
   const gcOnly = !['admin', 'partner'].includes(req.user?.role);
@@ -181,7 +181,9 @@ async function handler(req, res) {
   input.referringUrl = referrer.url;
   const rejectedReferrerHost = referrer.droppedReason === 'not_gc' ? referrer.host : '';
   if (referrer.droppedReason === 'not_gc') {
-    ServerLoggingService.warn('Dropped non-GC referringUrl', req.chatId, {
+    // info, not warn: visitors from search engines and other non-GC sites are ordinary
+    // traffic, and the dashboard already counts them.
+    ServerLoggingService.info('Dropped non-GC referringUrl', req.chatId, {
       reason: 'not_gc',
       host: rejectedReferrerHost,
       rawLength: rawReferringUrl.length,
