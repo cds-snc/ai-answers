@@ -177,7 +177,9 @@ The fields:
   referringUrl: string,          // Page URL where question was asked. Normalized at entry
                                  //   by api/util/referring-url.js (http(s) only, query
                                  //   stripped, anchor kept only if section-like,
-                                 //   ≤500 chars) or '' (AIA-006)
+                                 //   ≤500 chars) or '' (AIA-006). For signed-out
+                                 //   visitors, also '' unless it is a GC page
+                                 //   (api/util/govHost.js); admins/partners keep any host
   serviceProfileId: string,      // Service profile (config/service-profiles.js). Set by
                                  //   the server, never the client; always 'default' today
   selectedAI: string,            // AI provider (openai, azure, anthropic)
@@ -571,6 +573,11 @@ variants this is SKIPPED on a match, because the `shortCircuit` node already per
    [After the Answer](#after-the-answer-evaluation-and-the-feedback-loop)
 
 **Metadata Tracked:**
+- Referring URL, and `rejectedReferrerHost`: the site's domain only (e.g. `example.com`) of a non-GC referrer dropped
+  for a signed-out visitor at the entry point (AIA-006). It is not graph state: it travels on
+  the `graphRequestContext` store and `GraphWorkflowHelper.persistInteraction` adds it, so every
+  graph saves it. Counted on the partner dashboard
+  ([plan](../plans/referring-url-host-allowlist.md))
 - Response time
 - Search provider used
 - AI model used
@@ -777,6 +784,37 @@ Only after step 3 can the Q/A be returned by `matchQuestions` and reach the
 `similarQuestions` node. Note the timestamp used downstream is `expertFeedback.createdAt`,
 written here at evaluation time — which is why the 365-day recency filter measures the age
 of the *judgement*, not of the conversation.
+
+Editing an evaluation
+([`api/feedback/feedback-update-expert.js`](../../api/feedback/feedback-update-expert.js))
+updates the same `ExpertFeedback` document in place — its author or an admin in the AI Answers
+QA group can edit (the rule is
+[`api/util/expert-feedback-access.js`](../../api/util/expert-feedback-access.js), sent to the
+screen as `canEdit` by `feedback-get-expert`). `expertEmail`, `type` and `createdAt` are kept;
+the editor and time go in `lastEditedBy`/`lastEditedAt`. It re-runs step 2, then
+`VectorService.updateExpertFeedbackMetadata` updates the entries already registered in step 3
+rather than adding new ones. Auto-evals (`type: 'ai'`) can't be edited.
+
+The "never stale" toggle and deleting an evaluation go through the same
+`updateExpertFeedbackMetadata` (delete passes no feedback, which drops the interaction's
+entries), so the in-memory `IMVectorService` never keeps serving a changed or deleted
+evaluation. `DocDBVectorService` reads the `Embedding` metadata directly, so it's a no-op there.
+
+Creating and editing an evaluation accept only the form's rating options. The server works out
+`totalScore` and the `feedback` label itself
+([`api/util/expert-feedback-scoring.js`](../../api/util/expert-feedback-scoring.js)), ignoring any
+values in the request, and 100 is the only score labelled `positive`. Creating never replaces an
+existing evaluation: a second save returns 409 `EXPERT_FEEDBACK_ALREADY_EXISTS`.
+
+Each edit that changes something also saves the old values of the changed fields, with the editor,
+to [`models/expertFeedbackRevision.js`](../../models/expertFeedbackRevision.js), so it can be undone
+by hand. Nothing reads this collection to build answers or search data. It's kept if the evaluation
+is deleted and removed with its interaction.
+
+Edit and "never stale" sync through
+[`api/util/expert-feedback-sync.js`](../../api/util/expert-feedback-sync.js), which re-reads the
+evaluation first. This makes it unlikely, but not impossible, that an edit or delete landing at
+the same moment gets overwritten with older values.
 
 Older interactions are brought up to date by the backfill job
 ([`services/EmbeddingMetadataBackfillJobService.js`](../../services/EmbeddingMetadataBackfillJobService.js),

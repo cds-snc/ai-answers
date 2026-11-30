@@ -52,6 +52,7 @@ import feedbackGetExpertHandler from '../api/feedback/feedback-get-expert.js';
 import feedbackGetPublicHandler from '../api/feedback/feedback-get-public.js';
 import feedbackDeleteExpertHandler from '../api/feedback/feedback-delete-expert.js';
 import feedbackExpertNeverStaleHandler from '../api/feedback/feedback-expert-never-stale.js';
+import feedbackUpdateExpertHandler from '../api/feedback/feedback-update-expert.js';
 import dbLogHandler from '../api/db/db-log.js';
 import signupHandler from '../api/auth/auth-signup.js';
 import loginHandler from '../api/auth/auth-login.js';
@@ -141,6 +142,7 @@ import botFingerprintPresence from '../middleware/bot-fingerprint-presence.js';
 import passport from '../config/passport.js';
 import systemHealthMonitor from '../services/SystemHealthMonitor.js';
 import ConversationIntegrityService from '../services/ConversationIntegrityService.js';
+import { assertFingerprintPepperConfigured } from '../middleware/fingerprint-pepper.js';
 
 
 
@@ -151,6 +153,8 @@ dotenv.config({ path: path.resolve(__dirname, "../.env") });
 
 // Refuse to start without the conversation-integrity secret (AIA-019).
 ConversationIntegrityService.assertConfigured();
+// Same for the visitor-fingerprint pepper (AIA-019).
+assertFingerprintPepperConfigured();
 
 const app = express();
 
@@ -358,6 +362,7 @@ app.post('/api/feedback/feedback-get-expert', feedbackGetExpertHandler);
 app.post('/api/feedback/feedback-get-public', feedbackGetPublicHandler);
 app.post('/api/feedback/feedback-delete-expert', feedbackDeleteExpertHandler);
 app.post('/api/feedback/feedback-expert-never-stale', feedbackExpertNeverStaleHandler);
+app.post('/api/feedback/feedback-update-expert', feedbackUpdateExpertHandler);
 app.get('/api/chat/chat-session-metrics', chatSessionMetricsHandler);
 app.get('/api/batch/batch-list', dbBatchListHandler);
 app.get('/api/batch/batch-list-filters', dbBatchListFiltersHandler);
