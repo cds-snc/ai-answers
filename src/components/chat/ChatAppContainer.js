@@ -175,7 +175,9 @@ const ChatAppContainer = ({ lang = 'en', chatId, readOnly = false, initialMessag
   // Gated on pageUrl, not referringUrl, because for a signed-out visitor
   // selectedDepartment only ever comes from urlDepartment, which is derived
   // from pageUrl (?ref=, so only a crafted link sets it today). If you add
-  // another department source, gate on its URL too.
+  // another department source, gate on its URL too. The check includes the
+  // 500-character cap on purpose: a ?ref= URL the server would drop for length
+  // shouldn't still pick the department. Real GC URLs are under ~275 characters.
   const departmentToSend = isAdminOrPartner || isGovernmentReferringUrl(pageUrl) ? selectedDepartment : '';
   const [turnCount, setTurnCount] = useState(0);
   const messageIdCounter = useRef(0);

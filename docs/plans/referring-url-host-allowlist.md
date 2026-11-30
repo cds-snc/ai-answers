@@ -1,7 +1,8 @@
 # Referring URL host allowlist for public users (AIA-006 follow-up)
 
-Status: **in progress**. The server check and the dashboard card have shipped (PR 1). The
-client display change (PR 2) is still to do; see [Remaining work](#remaining-work-pr-2-client).
+Status: **done**, apart from the deferred items below. The server check and the dashboard
+card shipped in PR 1 (#2068). The client display change shipped in PR 2 (#2069); see
+[Shipped design (PR 2: client)](#shipped-design-pr-2-client).
 Follows the AIA-006 fix (#2003, `api/util/referring-url.js`) and the GC host rule (#2033, #2035,
 `api/util/govHost.js`).
 
@@ -113,26 +114,54 @@ save `''`.
 - Chats from before this change have no `rejectedReferrerHost`. The card counts from
   deploy onward.
 
-## Remaining work (PR 2: client)
+## Shipped design (PR 2: client)
 
-Until PR 2 ships, a signed-out visitor with a non-GC referrer still sees the referring-URL
-banner and compose-box echo. The server ignores that referrer.
+A signed-out visitor with a non-GC referrer sees the chat as if they came directly: no
+banner, no compose-box echo, no aria label or `aria-describedby` target, and no department
+taken from the `?ref=` path. Admins and partners (`useHasAnyRole(['admin','partner'])`) see
+every referrer, as before.
 
-- Hide a non-GC referrer from signed-out visitors (not admin/partner, via
-  `useHasAnyRole(['admin','partner'])`). That means no banner, no compose-box echo, no aria
-  label or `aria-describedby` target, and no department preselected from `urlDepartment`.
-  Sources: `document.referrer` (`HomePage.js`), `?ref=` (`usePageContext`), the
-  `ChatAppContainer` fallback chain and pageUrl backfill, and the `ChatInterface` display.
-- Keep sending the original value. Work out the display value at render time from the
-  stored candidate and the current role, not in a `useState` initializer: auth loads after
-  first render.
-- Share the rule with the client. Import `govHost.js` (option A) unless it adds more than about
-  5 KB gzipped to the bundle. Otherwise use a dependency-free matcher plus an allowed-hosts JSON
-  generated at build time, as `scripts/extract_domains.js` does (option B). Add a parity test that
-  runs the same fixtures through the server and client checks.
-- Client tests: signed out + non-GC `document.referrer` / `?ref=` is hidden but still sent;
-  signed out + GC is shown and sent; a partner role arriving after first render shows the
-  banner.
+### Show vs. send (`ChatAppContainer.js`)
+
+- `referringUrl` is never cleared and is **still sent**, so the server drops it and counts
+  its domain (decision 2).
+- `displayedReferringUrl` is what `ChatInterface` gets. It is worked out on every render,
+  not in a `useState` initializer: auth loads after first render, and a partner whose role
+  arrives late must then see the banner.
+- `departmentToSend` replaces `selectedDepartment` in the request. For a signed-out visitor
+  it is gated on `pageUrl` (the `?ref=` value), because that is the only source of
+  `urlDepartment`. Any new department source needs its own gate.
+
+### The shared rule
+
+Option B. Importing `govHost.js` into the page would pull in the department lists, about
+13 KB gzipped, well over the 5 KB limit.
+- `src/utils/gcHostMatch.js` `createGovernmentMatcher(config)` is the dependency-free
+  matcher. `api/util/govHost.js` now builds its exports from it, so the server and page
+  run the same code.
+- `src/utils/parseHttpUrl.js` moved into `src/` for the same reason;
+  `api/util/parseHttpUrl.js` re-exports it.
+- `src/config/gcHosts.json` holds the host lists. It is **committed**, not generated at
+  build time. After changing a department URL or a list in `govHost.js`, run
+  `node scripts/generate-gc-hosts.js`. `gcHostParity.test.js` fails until you do.
+- `src/utils/chat/referringUrl.js` `isGovernmentReferringUrl(url)` adds the server's
+  500-character cap, measured without the query string. Normalizing can only shorten a
+  URL, so the page never shows a URL the server drops. The rare mismatch (a very long GC
+  URL with many encoded accents) hides one the server keeps, which is the safe direction.
+  The same check gates the department, so a `?ref=` URL over the cap picks no department.
+
+## Tests (PR 2)
+
+- `src/utils/__tests__/gcHostParity.test.js`: `gcHosts.json` matches `govHost.js`; one
+  fixture list gives the same result from the server and page checks; same length cap.
+- `src/components/chat/__tests__/ChatAppContainer.referringUrl.test.js`: signed out +
+  non-GC `document.referrer` / `?ref=` is hidden, picks no department, and is still sent;
+  signed out + GC is shown and sent with its department; admin/partner see and send a
+  non-GC referrer; a partner role arriving after first render shows the banner.
+- `src/components/chat/__tests__/ChatInterface.referringUrl.test.js`: an empty referring
+  URL leaves no banner, echo or `aria-describedby` target.
+- Manual (preview): signed out from `example.com` or `?ref=https://evilcanada.ca/` shows no
+  banner, stores no referring URL, and counts the domain on the rejected-referrers card.
 
 ## Deferred: PR 1 review findings
 
@@ -150,7 +179,7 @@ GC pages don't link to AI Answers with `?ref=`. The referring URL in real traffi
 `document.referrer`, and guesses a department from its path. So a crafted `?ref=` link
 is the only way that path is used.
 
-After PR 1 and PR 2, that is not a safety gap. A non-GC `?ref=` is dropped by the server and
+With PR 1 and PR 2 shipped, that is not a safety gap. A non-GC `?ref=` is dropped by the server and
 hidden on the page, like any other non-GC referrer. A crafted link can still swap the real
 referrer for a different GC page. Removing the reader (and the department guess that comes
 with it) is a behaviour change, so do it as its own small PR. The admin pages that call
