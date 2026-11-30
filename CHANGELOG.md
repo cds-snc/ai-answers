@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.215.1](https://github.com/cds-snc/ai-answers/compare/v1.215.0...v1.215.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* fail closed when FP_PEPPER is unset (AIA-019) ([8181da5](https://github.com/cds-snc/ai-answers/commit/8181da556785e76c1a873274d749c6346fa2b524))
+
 ## [1.215.0](https://github.com/cds-snc/ai-answers/compare/v1.214.4...v1.215.0) (2026-11-30)
 
 
