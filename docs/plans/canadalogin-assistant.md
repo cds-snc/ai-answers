@@ -68,7 +68,9 @@ answers.
   `GraphWorkflowHelper.sendAnswerRequest`, via `api/util/prompt-tags.js`.
 - **Turn cap, in two places that must stay in sync**:
   - client: `MAX_CONVERSATION_TURNS = 3` in `src/components/chat/ChatAppContainer.js:59`
-  - server: `maxTurns = 3` in `GraphWorkflowHelper.js:353`, which emits `<final-turn>`
+  - server: `maxTurns` in `config/service-profiles.js` (`default` is 3). `chat-graph-run.js`
+    refuses a request past it, and `GraphWorkflowHelper.sendAnswerRequest` uses it to emit
+    `<final-turn>`
   - copy: `limitReached` / `limitReachedHeading` in `en.json`/`fr.json` hard-code "3".
 - **Workflow selection**: `api/chat/chat-graph-run.js` uses the `workflow.default` setting
   (production is `GenericWithQAGraph`). Only admins can override it.
@@ -167,10 +169,13 @@ they appear in the outgoing message (see AGENTS.md, "Never drop a prompt tag"):
 - `<assistant-mode>canadalogin</assistant-mode>`
 - `<portal>…name, journeys, per-portal notes…</portal>`
 
-**Turn cap**: replace the two hard-coded `3`s with the profile's `maxTurns`. The server
-sends the cap with the first turn's result (there is no chat-init response), the client
-uses it, and `sendAnswerRequest` reads it from the profile. Locale strings need a variable instead
-of a literal "3", with an assistant-mode variant that points to the call centre.
+**Turn cap**: the server already reads the profile's `maxTurns` (see below). Still to do:
+replace the client's hard-coded `3`. The server sends the cap with the first turn's result
+(there is no chat-init response), and the client uses it. Locale strings need a variable
+instead of a literal "3", with an assistant-mode variant that points to the call centre.
+The client never sees the server's 409 today: it counts user messages, which is never
+fewer than the server's count of answered turns, so it stops first. Keep that true when
+the client takes the cap from the server.
 
 **Server-side cap: done on this branch (2026-11-09).** Before, only the client stopped at
 3, and the server answered turn 4 and beyond. `chat-graph-run.js` now returns 409

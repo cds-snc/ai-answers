@@ -1,4 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+// Test-only exception to the "src/ imports only from src/" rule: vitest runs
+// this file, the React build never bundles it. It checks the browser's payload
+// against the server's graph state.
 import { GraphState } from '../../../agents/graphs/graphState.js';
 
 const mockFetch = vi.fn();

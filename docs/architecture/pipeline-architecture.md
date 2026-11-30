@@ -875,6 +875,15 @@ Each node can:
 - The signature is created in one place, where a completed turn leaves the server
   (`api/chat/chat-graph-run.js`). A failed turn returns no `historySignature`. Details:
   [conversation integrity](../plans/conversation_integrity_plan.md).
+- **Turn cap.** A conversation allows `maxTurns` questions (`config/service-profiles.js`;
+  3 for `default`). The cap is there for accuracy: the more turns a conversation runs, the
+  less reliably the model follows the system prompt. On the last allowed turn,
+  `sendAnswerRequest` adds `<final-turn>true</final-turn>` to the answer request. After
+  the signature check, `chat-graph-run.js` refuses a request whose history already holds
+  `maxTurns` answered turns with 409 `turn_limit_reached`, before any AI call. The client
+  stops at its own `MAX_CONVERSATION_TURNS` first, so users never see the 409. This caps
+  the history in any one request, not the requests per chat: a client can resend an older
+  signed history or start a new chat.
 
 ---
 
