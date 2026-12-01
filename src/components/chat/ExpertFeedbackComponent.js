@@ -596,6 +596,12 @@ const ExpertFeedbackComponent = ({
 
           {explanationRequiredFor('citation') && (
             <div className="explanation-field">
+              <label className="expert-citation-url" htmlFor={`${uid}-expert-citation-url`}>
+                {t('homepage.expertRating.options.betterCitation')}
+              </label>
+              <p id={`${uid}-expert-citation-url-hint`} className="field-hint">
+                {t('homepage.expertRating.citationUrlHint')}
+              </p>
               {visibleExplanationErrors.includes('citationUrl') && (
                 <FeedbackInlineError
                   id={`${uid}-expert-citation-url-error`}
@@ -605,12 +611,6 @@ const ExpertFeedbackComponent = ({
                   announce={!explanationSummaryLinks}
                 />
               )}
-              <label className="expert-citation-url" htmlFor={`${uid}-expert-citation-url`}>
-                {t('homepage.expertRating.options.betterCitation')}
-              </label>
-              <p id={`${uid}-expert-citation-url-hint`} className="field-hint">
-                {t('homepage.expertRating.citationUrlHint')}
-              </p>
               <input
                 type="url"
                 id={`${uid}-expert-citation-url`}
