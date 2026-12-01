@@ -64,7 +64,7 @@ actually bounded:
   properly, switching on that state/code through `t()`.
 - Only a **genuinely unbounded** value (raw network/driver text, no stable
   code) gets `<span lang="en">`, and even then it's a TODO for a real fix, not
-  a closed issue. See `DeleteChatSection.js`/`DeleteExpertEval.js` for the
+  a closed issue. See `VectorPage.js`'s `renderDocdb8Error()` for the
   wrapper pattern and why raw text should never hit a `{message}` template via
   plain `String.replace` (see "Interpolating dynamic text" in
   [status-and-error-messaging.md](status-and-error-messaging.md)).

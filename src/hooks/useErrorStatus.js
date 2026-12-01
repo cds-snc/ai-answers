@@ -50,10 +50,8 @@ export const useErrorStatus = (t) => {
 
   // Same as buildErrorStatus, but `detail` is pre-wrapped in <code lang="en">
   // — for callers that don't render through renderStatusMessage
-  // (DeleteChatSection.js, VectorPage.js's renderDocdb8Error). Never pass this to renderStatusMessage too — it
-  // wraps `detail` itself, nesting the tag twice. DeleteByChatIdSection.js's
-  // own nonce state is the reason this can't just be a StatusMessage.js
-  // consumer — see the TODO above useRepeatableStatus() there.
+  // (VectorPage.js's renderDocdb8Error, ExperimentalCreateDatasetPage.js). Never pass this to renderStatusMessage too — it
+  // wraps `detail` itself, nesting the tag twice.
   const wrapErrorDetail = useCallback((key, error, otherPlaceholders = {}) => {
     const built = buildErrorStatus(key, error, otherPlaceholders);
     return { ...built, detail: <code lang="en">{built.detail}</code> };

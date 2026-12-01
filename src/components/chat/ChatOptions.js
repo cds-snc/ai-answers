@@ -271,6 +271,9 @@ const ChatOptions = ({
             before our own onSubmit (and FeedbackInlineError) run. */}
         <form onSubmit={handleApplyUrl} noValidate>
           <div className="mrgn-bttm-10">
+            <label htmlFor="referring-url" className="filter-label display-block">
+              {safeT('homepage.chat.options.referringUrl.label')}
+            </label>
             {referringUrlError.hasError && (
               <FeedbackInlineError
                 id="referring-url-error"
@@ -279,9 +282,6 @@ const ChatOptions = ({
                 inputRef={referringUrlError.errorRef}
               />
             )}
-            <label htmlFor="referring-url" className="filter-label display-block">
-              {safeT('homepage.chat.options.referringUrl.label')}
-            </label>
             <input
               id="referring-url"
               type="url"
