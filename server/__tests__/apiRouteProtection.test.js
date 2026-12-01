@@ -1,0 +1,200 @@
+// Coverage test for /api access control (security review theme 2, phase 1).
+//
+// Every /api route registered in server.js must either be in PUBLIC_API_ROUTES
+// below (with a reason) or turn away a signed-out caller with the 401 that
+// middleware/auth.js's authMiddleware sends. A new route that forgets
+// withProtection(...) fails here, by name. AIA-001/008/012/023 were all
+// handlers that forgot it.
+//
+// server.js can't be imported (it starts the server), so registrations and
+// their handler imports are read from its source. The handlers themselves are
+// imported and called for real: most wrap withProtection at call time, so
+// calling them is the only way to see the gate.
+
+import { describe, it, expect, beforeAll } from 'vitest';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath, pathToFileURL } from 'url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const SERVER_DIR = path.resolve(__dirname, '..');
+const SERVER_SOURCE = fs.readFileSync(path.join(SERVER_DIR, 'server.js'), 'utf8');
+
+// Routes a signed-out caller is allowed to reach. Adding one is a security
+// decision: it needs a reason and a reviewer who agrees.
+const PUBLIC_API_ROUTES = {
+  'GET /api/auth/auth-me': 'AuthContext calls it on every page load; returns 200 {success:false} when signed out',
+  'POST /api/auth/auth-login': 'sign-in',
+  'POST /api/auth/auth-logout': 'sign-out',
+  'POST /api/auth/auth-signup': 'self sign-up; creates an inactive partner (only the very first user becomes an active admin)',
+  'POST /api/auth/auth-send-2fa': 'mid-login; acts only on session.pending2FA set by a correct password, takes no email',
+  'POST /api/auth/auth-verify-2fa': 'mid-login; acts only on session.pending2FA set by a correct password',
+  'POST /api/auth/auth-send-reset': 'forgot-password email',
+  'POST /api/auth/auth-reset-password': 'password reset from the emailed link',
+  'POST /api/chat/chat-graph-run': 'anonymous public chat (chat session + fingerprint + rate limit)',
+  'GET /api/chat/chat-session-availability': 'read cross-origin by the canada.ca banner, no credentials',
+  'GET /api/setting/setting-public-handler': 'PUBLIC_SETTING_KEYS only',
+  'POST /api/feedback/feedback-persist-public': 'public feedback, bound to the caller\'s chat session (AIA-023)',
+};
+
+// Methods each registration is probed with. Express also routes HEAD to
+// app.get handlers, and app.all handlers receive every method.
+const PROBE_METHODS = {
+  GET: ['GET', 'HEAD'],
+  ALL: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+};
+
+// import fooHandler from '../api/x/y.js';
+function parseHandlerImports(source) {
+  const imports = new Map();
+  for (const m of source.matchAll(/^import\s+(\w+)\s+from\s+'(\.\.\/api\/[^']+)';/gm)) {
+    imports.set(m[1], path.resolve(SERVER_DIR, m[2]));
+  }
+  return imports;
+}
+
+// app.get('/api/...', fooHandler);
+function parseApiRegistrations(source) {
+  const registrations = [];
+  const unparsed = [];
+  for (const line of source.split('\n')) {
+    if (!/^\s*app\.(get|post|put|patch|delete|all)\(\s*['"`]\/api/.test(line)) continue;
+    const m = line.match(/^\s*app\.(get|post|put|patch|delete|all)\(\s*'(\/api\/[^']+)'\s*,\s*(\w+)\s*\)\s*;/);
+    if (m) {
+      registrations.push({ method: m[1].toUpperCase(), path: m[2], handlerName: m[3] });
+    } else {
+      unparsed.push(line.trim());
+    }
+  }
+  return { registrations, unparsed };
+}
+
+function makeSignedOutReq(method, routePath) {
+  return {
+    method,
+    path: routePath,
+    url: routePath,
+    originalUrl: routePath,
+    query: {},
+    params: { id: '000000000000000000000000' },
+    body: {},
+    headers: {},
+    cookies: {},
+    session: {},
+    user: undefined,
+    isAuthenticated: () => false,
+    get: () => undefined,
+    header: () => undefined,
+  };
+}
+
+// Resolves with { status, body } when the handler ends the response, or with
+// { timedOut: true } if it doesn't within the limit (it is probably running
+// the real handler against a mock request, which means it isn't gated).
+function callHandler(handler, req, timeoutMs = 2000) {
+  return new Promise((resolve) => {
+    const res = {
+      statusCode: 200,
+      headersSent: false,
+      status(code) { this.statusCode = code; return this; },
+      setHeader() { return this; },
+      set() { return this; },
+      json(body) { this.headersSent = true; resolve({ status: this.statusCode, body }); return this; },
+      send(body) { this.headersSent = true; resolve({ status: this.statusCode, body }); return this; },
+      end(body) { this.headersSent = true; resolve({ status: this.statusCode, body }); return this; },
+    };
+    const timer = setTimeout(() => resolve({ timedOut: true }), timeoutMs);
+    Promise.resolve()
+      .then(() => handler(req, res))
+      .catch((error) => resolve({ threw: error?.message || String(error) }))
+      .finally(() => clearTimeout(timer));
+  });
+}
+
+const handlerImports = parseHandlerImports(SERVER_SOURCE);
+const { registrations, unparsed } = parseApiRegistrations(SERVER_SOURCE);
+const routeKey = (method, routePath) => `${method} ${routePath}`;
+
+describe('/api route protection coverage', () => {
+  it('parses every /api registration in server.js', () => {
+    expect(unparsed, 'server.js has /api registrations this test cannot read; keep them as app.<method>(\'/api/...\', importedHandler);').toEqual([]);
+    expect(registrations.length).toBeGreaterThan(0);
+    // Every '/api/...' path string in server.js must be a registration this
+    // test parsed. Catches registrations split across lines, app.use('/api/x', h),
+    // app.route('/api/x'), and anything else the line parser would skip silently.
+    // (Mount-wide middleware uses '/api' with no trailing slash, so isn't counted.)
+    const apiPathStrings = SERVER_SOURCE.match(/['"`]\/api\//g) || [];
+    expect(
+      apiPathStrings.length,
+      'server.js mentions more /api/ paths than this test parsed as registrations. '
+        + 'Keep each route as one line: app.<method>(\'/api/...\', importedHandler);',
+    ).toBe(registrations.length);
+  });
+
+  it('maps every registration to a handler imported from ../api', () => {
+    const missing = registrations
+      .filter((r) => !handlerImports.has(r.handlerName))
+      .map((r) => `${routeKey(r.method, r.path)} -> ${r.handlerName}`);
+    expect(missing).toEqual([]);
+  });
+
+  it('has no duplicate registrations', () => {
+    const keys = registrations.map((r) => routeKey(r.method, r.path));
+    const dupes = keys.filter((k, i) => keys.indexOf(k) !== i);
+    expect(dupes).toEqual([]);
+  });
+
+  it('has no stale public allowlist entries', () => {
+    const registered = new Set(registrations.map((r) => routeKey(r.method, r.path)));
+    const stale = Object.keys(PUBLIC_API_ROUTES).filter((key) => !registered.has(key));
+    expect(stale, 'PUBLIC_API_ROUTES entries that match no route in server.js').toEqual([]);
+  });
+
+  it('gives every public allowlist entry a reason', () => {
+    const noReason = Object.entries(PUBLIC_API_ROUTES)
+      .filter(([, reason]) => typeof reason !== 'string' || reason.trim() === '')
+      .map(([key]) => key);
+    expect(noReason).toEqual([]);
+  });
+
+  describe('every non-public route rejects a signed-out caller', () => {
+    const probes = [];
+    for (const r of registrations) {
+      const methods = PROBE_METHODS[r.method] || [r.method];
+      for (const method of methods) {
+        const allowlistKey = routeKey(r.method, r.path);
+        if (PUBLIC_API_ROUTES[allowlistKey]) continue;
+        probes.push({ ...r, probeMethod: method });
+      }
+    }
+
+    const modules = new Map();
+    beforeAll(async () => {
+      for (const file of new Set(registrations.map((r) => handlerImports.get(r.handlerName)))) {
+        if (!file) continue;
+        modules.set(file, (await import(pathToFileURL(file).href)).default);
+      }
+    }, 60000);
+
+    it.each(probes.map((p) => [`${p.probeMethod} ${p.path}${p.method === 'ALL' ? ' (app.all)' : ''}`, p]))(
+      '%s',
+      async (_label, probe) => {
+        const handler = modules.get(handlerImports.get(probe.handlerName));
+        expect(typeof handler, `${probe.handlerName} default export is not a function`).toBe('function');
+
+        const result = await callHandler(handler, makeSignedOutReq(probe.probeMethod, probe.path));
+        const failure = `${probe.probeMethod} ${probe.path} is reachable signed out. Wrap its handler in `
+          + `withProtection(..., authMiddleware, ...) or, if it really must be public, add it to `
+          + `PUBLIC_API_ROUTES with a reason. Got ${JSON.stringify(result)}`;
+
+        // 405 is fine for a method the route wasn't registered for (an app.all
+        // handler refusing POST, a GET handler refusing HEAD): the handler stopped
+        // before doing any work. For the registered method itself, a 405 means
+        // the gate was never exercised, so it fails.
+        if (result.status === 405 && probe.probeMethod !== probe.method) return;
+        expect(result.status, failure).toBe(401);
+        expect(result.body, failure).toEqual({ message: 'Authentication required' });
+      },
+    );
+  });
+});
