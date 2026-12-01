@@ -3,6 +3,7 @@ import { withChatSession } from '../../middleware/chat-session.js';
 import { withOptionalUser } from '../../middleware/auth.js';
 import { getGraphApp } from '../../agents/graphs/registry.js';
 import { graphRequestContext } from '../../agents/graphs/requestContext.js';
+import { buildGraphInput } from '../../agents/graphs/graphInput.js';
 import { MODEL_VALUES, WORKFLOW_VALUES, DEFAULT_WORKFLOW } from '../../src/config/workflows.js';
 import { SEARCH_PROVIDER_VALUES, resolveSearchProvider } from '../../src/config/searchProviders.js';
 import BlockedQueryService from '../../services/BlockedQueryService.js';
@@ -367,7 +368,7 @@ async function handler(req, res) {
     }
 
     await graphRequestContext.run(store, async () => {
-      const stream = await appToRun.stream(input, { streamMode: 'updates' });
+      const stream = await appToRun.stream(buildGraphInput(input), { streamMode: 'updates' });
       // Drain the full stream — do NOT break after emitting the result.
       // The `result` is emitted by verifyNode, but persistNode runs after and
       // saves the Chat to MongoDB. Breaking early cancels the async iterator

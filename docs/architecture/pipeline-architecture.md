@@ -163,6 +163,13 @@ key that isn't declared, so a field missing from a graph just disappears.
 `chat-graph-run`, `ExperimentalBatchService` and `GraphClient` tests fail if a field the
 server, the batch runner or the browser puts in the graph input has no channel.
 
+`chat-graph-run` passes the graph only the fields in `GRAPH_INPUT_FIELDS`
+(`agents/graphs/graphInput.js`), never the request body as it came in. Otherwise a client
+could set a field the graph computes itself, such as `answer`, `context` or
+`shortCircuitPayload`, and skip a step or supply its own answer. A new input field needs
+adding in both places: a channel in `graphState.js` and an entry in `GRAPH_INPUT_FIELDS`.
+The `GraphClient` test fails if the browser sends a field that isn't in the allowlist.
+
 The fields:
 
 ```javascript
