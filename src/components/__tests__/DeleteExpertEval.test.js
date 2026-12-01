@@ -22,7 +22,8 @@ const TRANSLATIONS = {
   'admin.deleteExpertEval.partial': 'Deleted {count} of {total} expert evaluations. The rest could not be deleted and are still listed.',
   'admin.deleteExpertEval.notOwn': 'You can only delete evaluations you wrote.',
   'admin.deleteExpertEval.partialNotOwn': 'Deleted {count} of {total} expert evaluations. You can only delete evaluations you wrote. The others are still listed.',
-  'admin.deleteExpertEval.othersIntro': 'Reviewed by someone else. Contact the reviewer or an admin to delete.',
+  'admin.deleteExpertEval.othersHeading': 'Other evaluations from this chat ID',
+  'admin.deleteExpertEval.othersIntro': 'Contact the reviewer or an admin to delete.',
   'admin.deleteExpertEval.onlyOthers': 'You have no evaluations to delete for this chat ID.',
   'common.deleting': 'Deleting...',
 };
@@ -262,7 +263,8 @@ describe('DeleteExpertEval picker (several evaluations)', () => {
 
     expect(await screen.findByLabelText(ROW1)).toBeTruthy();
     expect(screen.queryByLabelText(ROW3)).toBeNull();
-    expect(screen.getByText('Reviewed by someone else. Contact the reviewer or an admin to delete.')).toBeTruthy();
+    expect(screen.getByText('Other evaluations from this chat ID')).toBeTruthy();
+    expect(screen.getByText('Contact the reviewer or an admin to delete.')).toBeTruthy();
     const other = screen.getByText(ROW3);
     expect(other.closest('li')).not.toBeNull();
     expect(other.closest('fieldset')).toBeNull();
@@ -300,7 +302,7 @@ describe('DeleteExpertEval picker (several evaluations)', () => {
     lookup();
 
     await screen.findByLabelText(ROW3);
-    expect(screen.queryByText(/Reviewed by someone else/)).toBeNull();
+    expect(screen.queryByText('Other evaluations from this chat ID')).toBeNull();
   });
 
   it('shows a message, no checkboxes, and the plain-text list when every evaluation was written by someone else', async () => {
@@ -339,7 +341,7 @@ describe('DeleteExpertEval picker (several evaluations)', () => {
 
     expect(await screen.findByLabelText(ROW1)).toBeTruthy();
     expect(screen.queryByText(ROW3)).toBeNull();
-    expect(screen.queryByText(/Reviewed by someone else/)).toBeNull();
+    expect(screen.queryByText('Other evaluations from this chat ID')).toBeNull();
   });
 
   it('shows "lookup failed" when every check of who can delete fails', async () => {

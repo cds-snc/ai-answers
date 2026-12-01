@@ -1112,7 +1112,8 @@
       "partial": "{count} évaluation(s) d'expert supprimée(s) sur {total}. Les autres n'ont pas pu être supprimées et sont toujours dans la liste.",
       "notOwn": "Vous pouvez seulement supprimer les évaluations que vous avez rédigées.",
       "partialNotOwn": "{count} évaluation(s) d'expert supprimée(s) sur {total}. Vous pouvez seulement supprimer les évaluations que vous avez rédigées. Les autres sont toujours dans la liste.",
-      "othersIntro": "Évaluées par une autre personne. Communiquez avec l'évaluateur ou un administrateur pour la suppression.",
+      "othersHeading": "Autres évaluations pour cet ID de clavardage",
+      "othersIntro": "Communiquez avec l'évaluateur ou un administrateur pour les supprimer.",
       "onlyOthers": "Vous n'avez aucune évaluation à supprimer pour cet ID de chat.",
       "notEvaluated": "Non évalué."
     },

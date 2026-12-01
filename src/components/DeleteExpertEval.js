@@ -309,8 +309,9 @@ const DeleteExpertEval = ({ lang = 'en' }) => {
             ("onlyOthers") comes first and this list follows it. */}
         {others.length > 0 && (
           <div className="mt-300">
+            <p className="font-bold mb-0">{t('admin.deleteExpertEval.othersHeading')}</p>
             <p>{t('admin.deleteExpertEval.othersIntro')}</p>
-            <ul>
+            <ul className="list-disc canada-ca-list-spcd-2">
               {others.map((row) => <li key={row.interactionId}>{rowLabel(row)}</li>)}
             </ul>
           </div>
