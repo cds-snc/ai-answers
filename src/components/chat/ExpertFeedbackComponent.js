@@ -279,7 +279,10 @@ const ExpertFeedbackComponent = ({
 
     const feedbackWithScore = {
       ...expertFeedback,
-      expertCitationUrl: suggestedCitationUrl,
+      // Only sent while its field shows (citation rated badly). An older
+      // evaluation can hold a link saved before links were checked; hidden,
+      // it can't be fixed, so it must not block the save.
+      expertCitationUrl: explanationRequiredFor('citation') ? suggestedCitationUrl : '',
       totalScore,
       feedback: 'negative',
     };

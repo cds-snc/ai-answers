@@ -7,6 +7,7 @@ import { ExpertFeedback } from '../../../models/expertFeedback.js';
 import { Embedding } from '../../../models/embedding.js';
 import { User } from '../../../models/user.js';
 import { QA_GROUP } from '../../../src/constants/partnerGroups.js';
+import EmbeddingMetadataService from '../../../services/EmbeddingMetadataService.js';
 
 const { mockVectorUpdate } = vi.hoisted(() => ({ mockVectorUpdate: vi.fn() }));
 vi.mock('../../../services/VectorServiceFactory.js', () => ({
@@ -148,7 +149,7 @@ describe('feedback-delete-expert', () => {
   });
 
   describe('delete order', () => {
-    it('leaves the evaluation linked and its search data alone when the delete fails', async () => {
+    it('leaves the evaluation linked, already out of search, when the delete fails', async () => {
       const feedback = await ExpertFeedback.create({ totalScore: 90, expertEmail: AUTHOR });
       const interaction = await Interaction.create({ expertFeedback: feedback._id });
       vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -158,7 +159,7 @@ describe('feedback-delete-expert', () => {
 
       expect(res.statusCode).toBe(500);
       expect(String((await Interaction.findById(interaction._id)).expertFeedback)).toBe(String(feedback._id));
-      expect(mockVectorUpdate).not.toHaveBeenCalled();
+      expect(mockVectorUpdate).toHaveBeenCalledWith(interaction._id, null);
       deleteSpy.mockRestore();
     });
 
@@ -172,17 +173,22 @@ describe('feedback-delete-expert', () => {
       expect(mockVectorUpdate).toHaveBeenCalledTimes(1);
     });
 
-    it('still reports the delete when clearing search data fails afterwards', async () => {
+    // A deleted evaluation left in search could still feed answers, and a
+    // retry would find no link and never clear it.
+    it.each([
+      ['the embedding metadata', () => vi.spyOn(EmbeddingMetadataService, 'clearForInteraction').mockRejectedValueOnce(new Error('db down'))],
+      ['the vector index', () => mockVectorUpdate.mockImplementationOnce(() => { throw new Error('index down'); })],
+    ])('deletes nothing when clearing %s from search fails, so a retry starts over', async (_, breakIt) => {
       const feedback = await ExpertFeedback.create({ totalScore: 90, expertEmail: AUTHOR });
       const interaction = await Interaction.create({ expertFeedback: feedback._id });
       vi.spyOn(console, 'error').mockImplementation(() => {});
-      mockVectorUpdate.mockImplementationOnce(() => { throw new Error('index down'); });
+      breakIt();
 
       const res = await runPost({ interactionId: interaction._id.toString() });
 
-      expect(res.statusCode).toBe(200);
-      expect(await ExpertFeedback.findById(feedback._id)).toBeNull();
-      expect((await Interaction.findById(interaction._id)).expertFeedback).toBeFalsy();
+      expect(res.statusCode).toBe(500);
+      expect(await ExpertFeedback.findById(feedback._id)).not.toBeNull();
+      expect(String((await Interaction.findById(interaction._id)).expertFeedback)).toBe(String(feedback._id));
     });
   });
 });

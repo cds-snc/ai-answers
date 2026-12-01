@@ -1134,7 +1134,7 @@
       "partial": "Deleted {count} of {total} expert evaluations. The rest could not be deleted and are still listed.",
       "notOwn": "You can only delete evaluations you wrote.",
       "partialNotOwn": "Deleted {count} of {total} expert evaluations. You can only delete evaluations you wrote. The others are still listed.",
-      "othersIntro": "Reviewed by someone else. Contact the reviewer or admin to delete it.",
+      "othersIntro": "Reviewed by someone else. Contact the reviewer or an admin to delete.",
       "onlyOthers": "You have no evaluations to delete for this chat ID.",
       "notEvaluated": "Not evaluated."
     }

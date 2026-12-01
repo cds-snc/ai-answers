@@ -52,22 +52,19 @@ async function feedbackDeleteExpertHandler(req, res) {
     // ExpertFeedbackRevision only holds older values from edits, so recovery
     // relies on production database backups.
 
-    // Delete first, then unlink. If the delete fails, everything stays linked
+    // Take it out of search first, so a deleted evaluation can never be used
+    // to answer questions (AGENTS.md: only live human evaluations feed
+    // answers). If that fails, nothing is deleted and a retry starts over.
+    await EmbeddingMetadataService.clearForInteraction(interaction._id);
+    VectorService?.updateExpertFeedbackMetadata(interaction._id, null);
+
+    // Then delete, then unlink. If the delete fails, everything stays linked
     // and a retry starts over; if the unlink fails, a retry finds the link,
     // deletes nothing and clears it.
     const result = await ExpertFeedback.deleteOne({ _id: efId });
     const deletedCount = result.deletedCount || 0;
     // Only this evaluation's link, in case a new one was saved meanwhile.
     await Interaction.updateOne({ _id: interaction._id, expertFeedback: efId }, { $unset: { expertFeedback: 1 } });
-
-    // The evaluation is gone at this point; a failure keeping the search data
-    // in step is logged, not reported as a failed delete.
-    try {
-      await EmbeddingMetadataService.clearForInteraction(interaction._id);
-      VectorService?.updateExpertFeedbackMetadata(interaction._id, null);
-    } catch (syncError) {
-      console.error('Expert feedback deleted, but clearing search metadata failed:', syncError);
-    }
 
     return res.status(200).json({ message: `Deleted ${deletedCount} expert feedback(s) for interaction ${interaction._id}`, deletedCount });
   } catch (error) {

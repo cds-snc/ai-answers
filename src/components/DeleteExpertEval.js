@@ -150,24 +150,28 @@ const DeleteExpertEval = ({ lang = 'en' }) => {
     const rows = toEvaluations(chat);
     // Who may delete each one is the server's rule (canDelete,
     // api/util/expert-feedback-access.js). At most 3 per chat.
-    let access;
-    try {
-      access = await Promise.all(rows.map((row) => FeedbackService.getExpertFeedback({ interactionId: row.interactionId })));
-    } catch (err) {
-      console.error('Error checking which expert evaluations can be deleted:', err);
-      access = null;
-    }
+    // Checked one by one, so one failed check doesn't hide the rest.
+    const checks = await Promise.allSettled(rows.map((row) => FeedbackService.getExpertFeedback({ interactionId: row.interactionId })));
     if (run !== runRef.current) {
       setLoading(false);
       return;
     }
     setLoading(false);
-    if (!access) {
+    checks.forEach((check) => {
+      if (check.status === 'rejected') console.error('Error checking whether an expert evaluation can be deleted:', check.reason);
+    });
+    if (rows.length > 0 && checks.every((check) => check.status === 'rejected')) {
       setStatus({ variant: 'error', text: t('admin.common.fetchFailed') });
       return;
     }
-    const deletable = rows.filter((row, i) => access[i]?.canDelete);
-    setOthers(rows.filter((row, i) => !access[i]?.canDelete));
+    // A row whose check failed stays deletable: the server still decides on
+    // delete. One whose evaluation is already gone (deleted elsewhere) is left out.
+    const checked = rows
+      .map((row, i) => ({ row, check: checks[i] }))
+      .filter(({ check }) => check.status === 'rejected' || check.value?.expertFeedback);
+    const canDelete = ({ check }) => check.status === 'rejected' || check.value.canDelete;
+    const deletable = checked.filter(canDelete).map(({ row }) => row);
+    setOthers(checked.filter((item) => !canDelete(item)).map(({ row }) => row));
     if (deletable.length === 0) {
       setStatus({ variant: 'info', text: t('admin.deleteExpertEval.onlyOthers') });
       return;

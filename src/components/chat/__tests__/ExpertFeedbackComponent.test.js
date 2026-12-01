@@ -339,6 +339,21 @@ describe('ExpertFeedbackComponent — edit mode', () => {
     expect(submitted).not.toHaveProperty('expertEmail');
   });
 
+  it('saves an older evaluation whose hidden link was saved before links were checked, dropping the link', () => {
+    const { onSubmit } = renderComponent({
+      sentenceCount: 1,
+      sentences: ['x'],
+      initialFeedback: { sentence1Score: 80, sentence1Explanation: 'Too vague', citationScore: 25, expertCitationUrl: 'canada.ca/page' },
+      submitLabel: 'Save changes',
+    });
+
+    fireEvent.change(screen.getByDisplayValue('Too vague'), { target: { name: 'sentence1Explanation', value: 'Too vague, missing dates' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(onSubmit.mock.calls[0][0].expertCitationUrl).toBe('');
+  });
+
   it('blocks saving an unchanged evaluation, and clears the error once something changes', () => {
     const { onSubmit } = renderComponent({
       sentenceCount: 1,

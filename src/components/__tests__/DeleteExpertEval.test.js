@@ -22,7 +22,7 @@ const TRANSLATIONS = {
   'admin.deleteExpertEval.partial': 'Deleted {count} of {total} expert evaluations. The rest could not be deleted and are still listed.',
   'admin.deleteExpertEval.notOwn': 'You can only delete evaluations you wrote.',
   'admin.deleteExpertEval.partialNotOwn': 'Deleted {count} of {total} expert evaluations. You can only delete evaluations you wrote. The others are still listed.',
-  'admin.deleteExpertEval.othersIntro': 'Reviewed by someone else. Contact the reviewer or admin to delete it.',
+  'admin.deleteExpertEval.othersIntro': 'Reviewed by someone else. Contact the reviewer or an admin to delete.',
   'admin.deleteExpertEval.onlyOthers': 'You have no evaluations to delete for this chat ID.',
   'common.deleting': 'Deleting...',
 };
@@ -43,7 +43,7 @@ vi.mock('../../services/FeedbackService.js', () => ({
 // canDelete comes from the server, per evaluation. Allowed unless a test says otherwise.
 beforeEach(() => {
   mockGetExpertFeedback.mockReset();
-  mockGetExpertFeedback.mockResolvedValue({ canDelete: true });
+  mockGetExpertFeedback.mockResolvedValue({ expertFeedback: { _id: 'ef' }, canDelete: true });
 });
 vi.mock('../../services/DataStoreService.js', () => ({
   default: { getChat: mockGetChat },
@@ -251,7 +251,7 @@ describe('DeleteExpertEval picker (several evaluations)', () => {
 
   // Someone else wrote evaluation ef3 (row 3).
   const othersOnRow3 = () => mockGetExpertFeedback.mockImplementation(({ interactionId }) => (
-    Promise.resolve({ canDelete: interactionId !== 'int3' })
+    Promise.resolve({ expertFeedback: { _id: 'ef' }, canDelete: interactionId !== 'int3' })
   ));
 
   it('gives checkboxes only to evaluations this person can delete, and lists the others as plain text with the reviewer', async () => {
@@ -262,7 +262,7 @@ describe('DeleteExpertEval picker (several evaluations)', () => {
 
     expect(await screen.findByLabelText(ROW1)).toBeTruthy();
     expect(screen.queryByLabelText(ROW3)).toBeNull();
-    expect(screen.getByText('Reviewed by someone else. Contact the reviewer or admin to delete it.')).toBeTruthy();
+    expect(screen.getByText('Reviewed by someone else. Contact the reviewer or an admin to delete.')).toBeTruthy();
     const other = screen.getByText(ROW3);
     expect(other.closest('li')).not.toBeNull();
     expect(other.closest('fieldset')).toBeNull();
@@ -305,7 +305,7 @@ describe('DeleteExpertEval picker (several evaluations)', () => {
 
   it('shows a message, no checkboxes, and the plain-text list when every evaluation was written by someone else', async () => {
     chatWithEvaluations();
-    mockGetExpertFeedback.mockResolvedValue({ canDelete: false });
+    mockGetExpertFeedback.mockResolvedValue({ expertFeedback: { _id: 'ef' }, canDelete: false });
     render(<DeleteExpertEval lang="en" />);
     lookup();
 
@@ -315,7 +315,34 @@ describe('DeleteExpertEval picker (several evaluations)', () => {
     expect(screen.getByText(ROW3).closest('li')).not.toBeNull();
   });
 
-  it('shows "lookup failed" when checking who can delete fails', async () => {
+  it('keeps the rest of the list, and the failed row deletable, when one check fails', async () => {
+    chatWithEvaluations();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    mockGetExpertFeedback.mockImplementation(({ interactionId }) => (interactionId === 'int3'
+      ? Promise.reject(new Error('Failed to fetch'))
+      : Promise.resolve({ expertFeedback: { _id: 'ef' }, canDelete: true })));
+    render(<DeleteExpertEval lang="en" />);
+    lookup();
+
+    expect(await screen.findByLabelText(ROW1)).toBeTruthy();
+    expect(screen.getByLabelText(ROW3)).toBeTruthy();
+    expect(screen.queryByText('admin.common.fetchFailed')).toBeNull();
+  });
+
+  it('leaves out an evaluation already deleted elsewhere, not "reviewed by someone else"', async () => {
+    chatWithEvaluations();
+    mockGetExpertFeedback.mockImplementation(({ interactionId }) => Promise.resolve(interactionId === 'int3'
+      ? { message: 'No expert feedback', sentences: [] }
+      : { expertFeedback: { _id: 'ef' }, canDelete: true }));
+    render(<DeleteExpertEval lang="en" />);
+    lookup();
+
+    expect(await screen.findByLabelText(ROW1)).toBeTruthy();
+    expect(screen.queryByText(ROW3)).toBeNull();
+    expect(screen.queryByText(/Reviewed by someone else/)).toBeNull();
+  });
+
+  it('shows "lookup failed" when every check of who can delete fails', async () => {
     chatWithEvaluations();
     vi.spyOn(console, 'error').mockImplementation(() => {});
     mockGetExpertFeedback.mockRejectedValue(new Error('Failed to fetch'));
