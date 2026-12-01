@@ -171,7 +171,7 @@ Trois éléments de ce flux distinguent Réponses IA d'un agent conversationnel 
 - **Blocage de contenu** : La profanité, le langage discriminatoire, les menaces et les tentatives de manipulation (listes de mots configurables par les administrateurs via la page Paramètres) sont détectés immédiatement ou par les mesures de protection Azure initiales et bloqués.
 - **Prévention de l'injection d'invite** : Les codes, mots-clés et autres techniques courantes d'injection d'invite sont bloqués.
 - **Application de la portée** : Limitation stricte au contenu provenant du gouvernement du Canada.
-- **Longueur des conversations** : 3 questions par session pour prévenir la manipulation (les conversations plus longues présentent un risque accru d'inexactitude).
+- **Longueur des conversations** : 3 questions par conversation. Le serveur refuse une 4e question dans la même conversation. Plus une conversation est longue, moins l'IA suit ses instructions de façon fiable, et moins les réponses sont exactes. Des conversations courtes limitent aussi la manipulation.
 - **Limites de caractères** : La limite de 260 caractères par question aide à prévenir l'injection d'invite et force des questions plus claires.
 - **Page de provenance** : Pour les membres du public, la page d'où ils viennent sert de contexte seulement si c'est une page du gouvernement du Canada. Toute autre adresse n'est ni transmise à l'IA ni enregistrée. Seul le nom du site est compté, à des fins de rapport.
 - **Avertissements utilisateur** : Les questions bloquées sont affichées avec les mots ou expressions fautifs remplacés par des symboles « ### ». Les tests d'utilisabilité ont confirmé que les utilisateurs comprenaient le problème et reformulaient leurs questions.

@@ -156,7 +156,14 @@ it is held back.
 
 ### State Annotations
 
-The graph maintains state across all nodes with these key fields:
+All five graphs use one state definition, `GraphState` in `agents/graphs/graphState.js`.
+Add a new field there, not in a graph. LangGraph silently drops any input or node output
+key that isn't declared, so a field missing from a graph just disappears.
+`agents/graphs/__tests__/graphState.test.js` fails if a graph uses any other state. The
+`chat-graph-run`, `ExperimentalBatchService` and `GraphClient` tests fail if a field the
+server, the batch runner or the browser puts in the graph input has no channel.
+
+The fields:
 
 ```javascript
 {
@@ -173,6 +180,8 @@ The graph maintains state across all nodes with these key fields:
                                  //   ≤500 chars) or '' (AIA-006). For signed-out
                                  //   visitors, also '' unless it is a GC page
                                  //   (api/util/govHost.js); admins/partners keep any host
+  serviceProfileId: string,      // Service profile (config/service-profiles.js). Set by
+                                 //   the server, never the client; always 'default' today
   selectedAI: string,            // AI provider (openai, azure, anthropic)
   translationF: boolean,         // Translation function enabled
   searchProvider: string,        // Search provider (canadaCa, google)
@@ -195,9 +204,9 @@ The graph maintains state across all nodes with these key fields:
 The `similarQuestions` node writes back into `context` rather than adding a state field —
 it returns `{ ...state.context, similarQuestions, qaMatches }`.
 
-Short-circuit graphs add two more fields: `shortCircuitPayload` (the reused answer, when a
-match is found) and `shortCircuitDebugPayload` (candidates and reason, for ChatViewer).
-`GenericWithQAGraph` declares neither.
+Two more fields are written only by the short-circuit graphs: `shortCircuitPayload` (the
+reused answer, when a match is found) and `shortCircuitDebugPayload` (candidates and
+reason, for ChatViewer). The other graphs have the channels but never set them.
 
 ---
 
@@ -866,6 +875,15 @@ Each node can:
 - The signature is created in one place, where a completed turn leaves the server
   (`api/chat/chat-graph-run.js`). A failed turn returns no `historySignature`. Details:
   [conversation integrity](../plans/conversation_integrity_plan.md).
+- **Turn cap.** A conversation allows `maxTurns` questions (`config/service-profiles.js`;
+  3 for `default`). The cap is there for accuracy: the more turns a conversation runs, the
+  less reliably the model follows the system prompt. On the last allowed turn,
+  `sendAnswerRequest` adds `<final-turn>true</final-turn>` to the answer request. After
+  the signature check, `chat-graph-run.js` refuses a request whose history already holds
+  `maxTurns` answered turns with 409 `turn_limit_reached`, before any AI call. The client
+  stops at its own `MAX_CONVERSATION_TURNS` first, so users never see the 409. This caps
+  the history in any one request, not the requests per chat: a client can resend an older
+  signed history or start a new chat.
 
 ---
 
@@ -958,7 +976,7 @@ filter is applied).
 
 **2. State not persisting between nodes**
 - Ensure node returns complete state object
-- Check state annotation definitions
+- Check the field is declared in `agents/graphs/graphState.js`: undeclared keys are dropped silently
 - Verify field names match
 
 **3. AI service timeouts**
