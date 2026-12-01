@@ -3,6 +3,7 @@ import ChatSessionService from '../ChatSessionService.js';
 import ChatSessionMetricsService from '../ChatSessionMetricsService.js';
 import { SettingsService } from '../SettingsService.js';
 import { SessionState } from '../../models/sessionState.js';
+import { sessionLogId } from '../../middleware/session-log-id.js';
 
 // Mock dependencies
 vi.mock('../SettingsService.js', () => ({
@@ -101,7 +102,7 @@ describe('SessionManagementService - Lambda Persistence', () => {
         const summary = await ChatSessionMetricsService.getSummary();
 
         expect(summary[0]).toMatchObject({
-            sessionId: mockSessionId,
+            sessionId: sessionLogId(mockSessionId),
             chatId: mockChatId,
             sessionType: 'auth',
             creditsLeft: null,

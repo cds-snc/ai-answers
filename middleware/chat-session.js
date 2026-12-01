@@ -27,22 +27,19 @@ function saveSession(req, reason, extra = {}) {
     return Promise.resolve(false);
   }
 
-  const sessionId = req.sessionID || req.session.id || 'unknown';
-  console.info('[session] saving session', { reason, sessionId, ...extra });
-
+  // Never log the session ID: with the session secret it is enough to forge
+  // the session cookie (security review theme 3, AIA-004).
   return new Promise((resolve, reject) => {
     req.session.save((err) => {
       if (err) {
         console.error('[session] failed to save session', {
           reason,
-          sessionId,
           message: err.message,
           ...extra,
         });
         reject(err);
         return;
       }
-      console.info('[session] saved session', { reason, sessionId, ...extra });
       resolve(true);
     });
   });

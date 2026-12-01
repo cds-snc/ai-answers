@@ -25,29 +25,18 @@ function saveSession(req, reason) {
     return Promise.resolve(false);
   }
 
-  const sessionId = req.sessionID || req.session.id || 'unknown';
-  console.info('[botFingerprintPresence] saving session', {
-    reason,
-    sessionId,
-    hasVisitorId: Boolean(req.session.visitorId),
-  });
-
+  // Never log the session ID: with the session secret it is enough to forge
+  // the session cookie (security review theme 3, AIA-004).
   return new Promise((resolve, reject) => {
     req.session.save((err) => {
       if (err) {
         console.error('[botFingerprintPresence] failed to save session', {
           reason,
-          sessionId,
           message: err.message,
         });
         reject(err);
         return;
       }
-      console.info('[botFingerprintPresence] saved session', {
-        reason,
-        sessionId,
-        hasVisitorId: Boolean(req.session.visitorId),
-      });
       resolve(true);
     });
   });
@@ -86,10 +75,7 @@ export default async function botFingerprintPresence(req, res, next) {
     const incomingHashedVisitorId = visitorId ? hashVisitorId(visitorId) : null;
 
     if (req.session.visitorId && incomingHashedVisitorId && req.session.visitorId !== incomingHashedVisitorId) {
-      console.warn('[botFingerprintPresence] visitorId mismatch, allowing request to continue:', {
-        url,
-        sessionId: req.sessionID || req.session.id || 'unknown',
-      });
+      console.warn('[botFingerprintPresence] visitorId mismatch, allowing request to continue:', { url });
     }
 
     if (!req.session.visitorId && visitorId) {
