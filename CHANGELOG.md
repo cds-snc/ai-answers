@@ -1,5 +1,26 @@
 # Changelog
 
+## [1.216.0](https://github.com/cds-snc/ai-answers/compare/v1.215.1...v1.216.0) (2026-12-01)
+
+
+### Features
+
+* prevent display of not-gc url ([2392f63](https://github.com/cds-snc/ai-answers/commit/2392f63c687e368169d047727a279488f2048ce2))
+
+
+### Bug Fixes
+
+* minor ([5878231](https://github.com/cds-snc/ai-answers/commit/58782316119403ad40b35167ddaee41035d1849a))
+* pass only allowlisted input fields to the graph ([ef419d7](https://github.com/cds-snc/ai-answers/commit/ef419d749d4be4511cff531897404e7fc9d924da))
+* pass only allowlisted input fields to the graph ([a1707fc](https://github.com/cds-snc/ai-answers/commit/a1707fcb6956f6bccc965a5650b76ee1fb97d92f))
+
+
+### Documentation
+
+* document server turn cap and its accuracy rationale ([4ed7fb3](https://github.com/cds-snc/ai-answers/commit/4ed7fb373200fc05502bd7a6dca082018418fef7))
+* state what the server turn cap refuses in the system card ([321d0f3](https://github.com/cds-snc/ai-answers/commit/321d0f3f30697d5d8fccd74c152e99a7601074d5))
+* update agents.md ([b15f756](https://github.com/cds-snc/ai-answers/commit/b15f75644422716b5b9113cf479bf17b6efa8ed1))
+
 ## [1.215.1](https://github.com/cds-snc/ai-answers/compare/v1.215.0...v1.215.1) (2026-11-30)
 
 
