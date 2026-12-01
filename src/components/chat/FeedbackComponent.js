@@ -31,9 +31,12 @@ const FeedbackComponent = ({
   // Optional - only meaningful for the expert eval flow. Tells the parent
   // (ChatAppContainer.js, via ChatInterface.js) that this interaction's
   // expertFeedback changed, so `messages` state actually updates instead of
-  // only the shared `message` object being mutated in place. See the
-  // click-anywhere effect below for when this fires.
+  // only the shared `message` object being mutated in place. Fires as soon
+  // as an expert save succeeds.
   onExpertFeedbackChange,
+  // Optional - expert eval flow only. Fires on the first click after the
+  // save, so the parent can stop keeping this "Thank you" on screen.
+  onThankYouDismissed,
   // Optional - only set by ChatInterface.js for the one message whose
   // expert feedback was just deleted. This component doesn't get toggled
   // visible/hidden within one mounted instance for that case - it wasn't
@@ -53,12 +56,9 @@ const FeedbackComponent = ({
   const [showPublicRating, setShowPublicRating] = useState(false);
   const [showSourceView, setShowSourceView] = useState(false);
   const [publicPositive, setPublicPositive] = useState(true);
-  // Set only on the expert-eval submit path (quick "Yes" or the full rating
-  // form) - holds the just-persisted feedback until the reviewer clicks
-  // anywhere, at which point it's handed up via onExpertFeedbackChange so
-  // this "Thank you" gives way to ExpertFeedbackPanel's read-only summary.
-  // Not used for public feedback - there's no equivalent summary swap there.
-  const [pendingExpertFeedback, setPendingExpertFeedback] = useState(null);
+  // Expert saves only: "Thank you" is showing and waits for the next click
+  // to call onThankYouDismissed. Not used for public feedback.
+  const [awaitingThankYouClick, setAwaitingThankYouClick] = useState(false);
   // Expert saves only: null, 'alreadyReviewed' or 'failed'.
   const [saveFailure, setSaveFailure] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -137,6 +137,15 @@ const FeedbackComponent = ({
     }
   };
 
+  // Saved: the summary (ExpertFeedbackPanel) shows straight away, and the
+  // parent keeps this component mounted so "Thank you" stays above it until
+  // the next click.
+  const showExpertSaved = (expertFeedback) => {
+    setFeedbackGiven(true);
+    setAwaitingThankYouClick(true);
+    onExpertFeedbackChange?.(expertFeedback);
+  };
+
   const handleFeedback = async (isPositive) => {
     let feedbackPayload = null;
     if (isPositive) {
@@ -147,8 +156,7 @@ const FeedbackComponent = ({
           totalScore: 100,
         };
         if (await saveExpertFeedback(feedbackPayload)) {
-          setPendingExpertFeedback(feedbackPayload);
-          setFeedbackGiven(true);
+          showExpertSaved(feedbackPayload);
         }
       } else {
         setPublicPositive(true);
@@ -181,8 +189,7 @@ const FeedbackComponent = ({
     // The form stays open on a failed save, so the ratings and notes aren't lost.
     if (await saveExpertFeedback(feedbackWithType)) {
       setShowExpertRating(false);
-      setPendingExpertFeedback(feedbackWithType);
-      setFeedbackGiven(true);
+      showExpertSaved(feedbackWithType);
     }
   };
 
@@ -196,18 +203,18 @@ const FeedbackComponent = ({
     />
   );
 
-  // Once "Thank you" is showing for an expert eval, any click anywhere hands
-  // the persisted feedback up to the parent (onExpertFeedbackChange), which
-  // updates `messages` state - that flips ChatInterface.js's
-  // `!message.interaction.expertFeedback` check, so this component stops
-  // being rendered at all and ExpertFeedbackPanel's summary takes over.
-  // The listener is attached via setTimeout(0), not synchronously in this
-  // effect, so it doesn't also catch the very click (still bubbling to
-  // document) that triggered feedbackGiven in the first place.
+  // Once "Thank you" is showing for an expert eval, the next click anywhere
+  // tells the parent, which stops rendering this component. The listener is
+  // attached via setTimeout(0), not synchronously in this effect, so it
+  // doesn't also catch the very click (still bubbling to document) that
+  // submitted the evaluation.
   useEffect(() => {
-    if (!pendingExpertFeedback || !onExpertFeedbackChange) return;
+    if (!awaitingThankYouClick || !onThankYouDismissed) return;
     let listenerAttached = false;
-    const handleClickAnywhere = () => onExpertFeedbackChange(pendingExpertFeedback);
+    const handleClickAnywhere = () => {
+      setAwaitingThankYouClick(false);
+      onThankYouDismissed();
+    };
     const attachTimer = setTimeout(() => {
       listenerAttached = true;
       document.addEventListener('click', handleClickAnywhere);
@@ -218,7 +225,7 @@ const FeedbackComponent = ({
         document.removeEventListener('click', handleClickAnywhere);
       }
     };
-  }, [pendingExpertFeedback, onExpertFeedbackChange]);
+  }, [awaitingThankYouClick, onThankYouDismissed]);
 
   // PublicFeedbackComponent persists before it calls this. A second save
   // would find feedback already recorded and be rejected.

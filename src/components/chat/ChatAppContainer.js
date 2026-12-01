@@ -1099,6 +1099,10 @@ const ChatAppContainer = ({ lang = 'en', chatId, readOnly = false, initialMessag
   // existing ariaLiveMessage region below (reused rather than adding a
   // second live-region mechanism).
   const [reappearedFeedback, setReappearedFeedback] = useState(null);
+  // The message whose expert evaluation was just saved. Its FeedbackComponent
+  // stays mounted to show "Thank you" above the summary until the next click.
+  const [thankYouMessageId, setThankYouMessageId] = useState(null);
+  const handleThankYouDismissed = useCallback(() => setThankYouMessageId(null), []);
   const handleExpertFeedbackChange = useCallback((messageId, expertFeedback) => {
     setMessages(prevMessages => prevMessages.map(m =>
       (m.id === messageId && m.interaction)
@@ -1110,6 +1114,10 @@ const ChatAppContainer = ({ lang = 'en', chatId, readOnly = false, initialMessag
       announceToLiveRegion(safeAdminT('homepage.feedback.expertFeedbackDeletedAnnouncement'));
     }
   }, [announceToLiveRegion, safeAdminT]);
+  const handleExpertFeedbackSaved = useCallback((messageId, expertFeedback) => {
+    setThankYouMessageId(messageId);
+    handleExpertFeedbackChange(messageId, expertFeedback);
+  }, [handleExpertFeedbackChange]);
 
   // Add handler for department changes
 
@@ -1148,6 +1156,9 @@ const ChatAppContainer = ({ lang = 'en', chatId, readOnly = false, initialMessag
         readOnly={readOnly}
         userLeftChatRef={userLeftChatRef}
         onExpertFeedbackChange={handleExpertFeedbackChange}
+        onExpertFeedbackSaved={handleExpertFeedbackSaved}
+        thankYouMessageId={thankYouMessageId}
+        onThankYouDismissed={handleThankYouDismissed}
         reappearedFeedback={reappearedFeedback}
       />
       {/* Panels are rendered inline after each AI message in ChatInterface when in readOnly mode. */}

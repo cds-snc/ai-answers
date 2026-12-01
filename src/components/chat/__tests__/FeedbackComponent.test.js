@@ -140,38 +140,35 @@ describe('FeedbackComponent — source text view', () => {
   });
 });
 
-// Regression: after submitting an expert eval, this component used to show
-// "Thank you" and stay that way forever - onSubmit only persisted to the
-// server, it never told the parent (ChatAppContainer.js's `messages` state)
-// that expertFeedback changed, so ChatInterface.js's
-// `!message.interaction.expertFeedback` check never flipped and
-// ExpertFeedbackPanel's summary never appeared without a full page reload.
-describe('FeedbackComponent — expert eval submit hands off on next click', () => {
-  it('does not call onExpertFeedbackChange immediately after a quick "Good" submit', async () => {
+// The summary used to wait for a click after "Thank you", which read as stuck.
+// Now the parent gets the evaluation as soon as it's saved (so the summary
+// shows), and "Thank you" stays until the next click.
+describe('FeedbackComponent — expert eval submit', () => {
+  const directProps = {
+    sentences: ['Can I renew online?'],
+    questionLanguage: 'eng',
+    sentencesEnglish: ['Can I renew online?'],
+  };
+
+  it('hands the saved evaluation up as soon as it saves, and keeps "Thank you" showing', async () => {
     mockUseHasAnyRole.mockReturnValue(true);
     const onExpertFeedbackChange = vi.fn();
-    renderComponent({
-      sentences: ['Can I renew online?'],
-      questionLanguage: 'eng',
-      sentencesEnglish: ['Can I renew online?'],
-      onExpertFeedbackChange,
-    });
+    const onThankYouDismissed = vi.fn();
+    renderComponent({ ...directProps, onExpertFeedbackChange, onThankYouDismissed });
 
     fireEvent.click(screen.getByText('homepage.feedback.useful'));
 
     expect(await screen.findByText('homepage.feedback.thankYou')).toBeTruthy();
-    expect(onExpertFeedbackChange).not.toHaveBeenCalled();
+    expect(onExpertFeedbackChange).toHaveBeenCalledWith(
+      expect.objectContaining({ feedback: 'positive', totalScore: 100, type: 'expert' })
+    );
+    expect(onThankYouDismissed).not.toHaveBeenCalled();
   });
 
-  it('calls onExpertFeedbackChange with the persisted feedback on the next click anywhere, no timer wait needed', async () => {
+  it('dismisses "Thank you" on the next click anywhere', async () => {
     mockUseHasAnyRole.mockReturnValue(true);
-    const onExpertFeedbackChange = vi.fn();
-    renderComponent({
-      sentences: ['Can I renew online?'],
-      questionLanguage: 'eng',
-      sentencesEnglish: ['Can I renew online?'],
-      onExpertFeedbackChange,
-    });
+    const onThankYouDismissed = vi.fn();
+    renderComponent({ ...directProps, onExpertFeedbackChange: vi.fn(), onThankYouDismissed });
 
     fireEvent.click(screen.getByText('homepage.feedback.useful'));
     await screen.findByText('homepage.feedback.thankYou');
@@ -183,9 +180,7 @@ describe('FeedbackComponent — expert eval submit hands off on next click', () 
 
     fireEvent.click(document.body);
 
-    expect(onExpertFeedbackChange).toHaveBeenCalledWith(
-      expect.objectContaining({ feedback: 'positive', totalScore: 100, type: 'expert' })
-    );
+    expect(onThankYouDismissed).toHaveBeenCalledTimes(1);
   });
 });
 
