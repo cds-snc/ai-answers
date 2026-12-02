@@ -217,6 +217,26 @@ describe('database import of session state', () => {
     });
 
     expect(res.payload.stats).toMatchObject({ inserted: 0, failed: 0, skipped: 2 });
+    expect(JSON.stringify(res.payload)).not.toContain('raw-session-');
+    expect(await SessionState.countDocuments()).toBe(0);
+  });
+
+  it('a partial import does not return session rows as skipped examples', async () => {
+    // Importing one collection skips the rest and returns those lines as
+    // examples. Session rows are keyed by the raw session id, so they must
+    // not be among the lines sent back.
+    await dbConnect();
+    const lines = ['a', 'b'].map(id => JSON.stringify({
+      collection: 'sessionstate',
+      doc: { sessionId: `raw-session-${id}` }
+    })).join('\n');
+
+    const res = await call('POST', {
+      body: { chunkIndex: 0, totalChunks: 1, fileName: 'old-export.jsonl', chunkPayload: lines, collection: 'user' }
+    });
+
+    expect(res.payload.stats).toMatchObject({ inserted: 0, failed: 0, skipped: 2, skippedExamples: [] });
+    expect(JSON.stringify(res.payload)).not.toContain('raw-session-');
     expect(await SessionState.countDocuments()).toBe(0);
   });
 });

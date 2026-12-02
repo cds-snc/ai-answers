@@ -497,6 +497,14 @@ async function processLines(lines, collections, stats, collectionFilter = () => 
       }
       const collectionName = String(collection).toLowerCase();
 
+      // Not exported, so not imported. Checked before the subset filter:
+      // that filter copies skipped lines into the response as examples,
+      // and these rows carry secrets (session ids, device token hashes).
+      if (!isExportable(collectionName)) {
+        stats.skipped++;
+        continue;
+      }
+
       // If client requested a subset of collections, skip others
       if (!collectionFilter(collectionName)) {
         stats.skipped++;
@@ -507,12 +515,6 @@ async function processLines(lines, collections, stats, collectionFilter = () => 
         } catch (e) {
           // ignore push errors
         }
-        continue;
-      }
-
-      // Older export files may still hold these rows.
-      if (!isExportable(collectionName)) {
-        stats.skipped++;
         continue;
       }
 
