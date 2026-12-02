@@ -1,5 +1,26 @@
 # Changelog
 
+## [1.216.1](https://github.com/cds-snc/ai-answers/compare/v1.216.0...v1.216.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* label the other evaluations list in the delete picker ([dabce89](https://github.com/cds-snc/ai-answers/commit/dabce89d7507d2a4ed581df1bb0c297a93987f80))
+* show the citation link error between its hint and field ([ca27eb7](https://github.com/cds-snc/ai-answers/commit/ca27eb7e6823776fdf05b29d42cb8ff8b77847d5))
+* show the expert evaluation summary as soon as it saves ([b193b6a](https://github.com/cds-snc/ai-answers/commit/b193b6a97781ba14b205b5659a6f867b83972865))
+* show the referring URL error between its label and field ([6adba0e](https://github.com/cds-snc/ai-answers/commit/6adba0edd9d29e1dc46c4dff2563abb5dc08f636))
+* tighten expert eval and chat delete rules; validate eval fields … ([500fe67](https://github.com/cds-snc/ai-answers/commit/500fe67b000fb9858fb8a422598ae59118301a50))
+
+
+### Miscellaneous Chores
+
+* **deps:** override cross-spawn to 7.1.0 ([5465bb2](https://github.com/cds-snc/ai-answers/commit/5465bb2db076efcb35d280d78d6cddd2e02c6b44))
+* **deps:** override cross-spawn to 7.1.0 ([4843434](https://github.com/cds-snc/ai-answers/commit/48434348eb025ace8c00ab76649f5d50efbb04ff))
+* **deps:** override sharp to 0.35.5 ([8ad319f](https://github.com/cds-snc/ai-answers/commit/8ad319f98645d4528fae85d4fb7fe186848c7fdc))
+* **deps:** override sharp to 0.35.5 ([cc28aea](https://github.com/cds-snc/ai-answers/commit/cc28aea445034ea3447ee7182db0de047dfa1960))
+* **deps:** upgrade Storybook to 8.6.19 ([09459f8](https://github.com/cds-snc/ai-answers/commit/09459f8bac8c7bf7d577e69910a99ff996e41d8a))
+* **deps:** upgrade Storybook to 8.6.19 ([095af32](https://github.com/cds-snc/ai-answers/commit/095af3229ddbe1649eaaef065f5353be8de74f93))
+
 ## [1.216.0](https://github.com/cds-snc/ai-answers/compare/v1.215.1...v1.216.0) (2026-12-01)
 
 
