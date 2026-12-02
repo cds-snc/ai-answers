@@ -20,3 +20,15 @@ export function sessionLogId(sessionId) {
     .digest('hex')
     .slice(0, 12);
 }
+
+// Name and code only. A Mongo duplicate-key error's message (and its stack,
+// which starts with that message) includes the stored key. For a session row
+// that key is the session ID, so the driver text must not be logged or sent
+// to the client.
+export function errorLogFields(err) {
+  if (!err || typeof err !== 'object') return {};
+  const fields = {};
+  if (err.name) fields.name = err.name;
+  if (err.code !== undefined && err.code !== null) fields.code = err.code;
+  return fields;
+}

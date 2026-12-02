@@ -2,6 +2,7 @@
 // If absent but present in request body, hashes and stores it (lazy init).
 // Then validates presence; if still absent, responds with 403 (botDetected).
 import { hashVisitorId } from './fingerprint-pepper.js';
+import { errorLogFields } from './session-log-id.js';
 
 // Explicit list of routes that require fingerprint verification for anonymous users.
 // These are the chat flow endpoints called during user interactions.
@@ -32,7 +33,7 @@ function saveSession(req, reason) {
       if (err) {
         console.error('[botFingerprintPresence] failed to save session', {
           reason,
-          message: err.message,
+          ...errorLogFields(err),
         });
         reject(err);
         return;
@@ -93,7 +94,7 @@ export default async function botFingerprintPresence(req, res, next) {
 
     return next();
   } catch (e) {
-    if (console && console.error) console.error('botFingerprintPresence error', e);
+    if (console && console.error) console.error('botFingerprintPresence error', errorLogFields(e));
     res.statusCode = 500;
     res.setHeader('Content-Type', 'application/json');
     return res.end(JSON.stringify({ error: 'server_error' }));

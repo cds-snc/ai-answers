@@ -843,7 +843,7 @@
     "session": {
       "title": "Sessions",
       "filterLabel": "Filtrer les sessions",
-      "sessionId": "ID de session",
+      "sessionId": "Libellé de session",
       "sessionType": "Type de session",
       "sessionTypes": {
         "auth": "Session authentifiée",

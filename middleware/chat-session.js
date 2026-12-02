@@ -2,6 +2,7 @@ import ChatSessionService from '../services/ChatSessionService.js';
 import ChatSessionMetricsService from '../services/ChatSessionMetricsService.js';
 import { v4 as uuidv4 } from 'uuid';
 import ConversationIntegrityService from '../services/ConversationIntegrityService.js';
+import { errorLogFields } from './session-log-id.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Helper: Check if the user is authenticated
@@ -34,7 +35,7 @@ function saveSession(req, reason, extra = {}) {
       if (err) {
         console.error('[session] failed to save session', {
           reason,
-          message: err.message,
+          ...errorLogFields(err),
           ...extra,
         });
         reject(err);
@@ -133,10 +134,10 @@ async function createNewChatId(req, res, managementEnabled) {
       await saveChatIdToSession(req, chatId);
     } catch (e) {
       if (managementEnabled) {
-        sendError(res, 500, 'no_session', 'Could not save ChatId to session: ' + e.message);
+        sendError(res, 500, 'no_session', 'Could not save ChatId to session');
         return { chatId: null, error: true };
       }
-      console.error('[session] Failed to save chatId but continuing', e);
+      console.error('[session] Failed to save chatId but continuing', errorLogFields(e));
     }
   }
 
@@ -226,7 +227,7 @@ export default function sessionMiddleware() {
 
       return next();
     } catch (err) {
-      console.error('sessionMiddleware error', err);
+      console.error('sessionMiddleware error', errorLogFields(err));
       return next();
     }
   };
@@ -303,7 +304,7 @@ export function withChatSession(handler) {
 
       return handler(req, res);
     } catch (e) {
-      console.error('withChatSession error', e);
+      console.error('withChatSession error', errorLogFields(e));
       if (!res.headersSent) res.status(500).json({ error: 'session error' });
     }
   };
