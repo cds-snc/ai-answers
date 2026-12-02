@@ -142,7 +142,7 @@
     ]
   },
   "overrides": {
-    "brace-expansion": "5.0.9",
+    "brace-expansion": "5.0.13",
     "cross-spawn": "7.1.0",
     "sharp": "0.35.5",
     "postcss-svgo": {
