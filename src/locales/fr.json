@@ -1367,7 +1367,8 @@
       "invalidEmail": "Courriel ou espacement du « ; » invalide",
       "downloadWebPageCacheDurationHours": "Saisissez un nombre entier de 1 à 24.",
       "searchContextCacheDurationHours": "Saisissez un nombre entier de 1 à 24.",
-      "invalidSearchProvider": "Sélectionnez un fournisseur de recherche valide."
+      "invalidSearchProvider": "Sélectionnez un fournisseur de recherche valide.",
+      "positiveWholeNumber": "Saisissez un nombre entier de 1 ou plus."
     },
     "cache": { "title": "Cache", "saveLabel": "Enregistrer les paramètres du cache" },
     "general": {
@@ -1512,11 +1513,13 @@
     "rateLimiting": {
       "title": "Limitation du débit",
       "saveLabel": "Enregistrer la limitation du débit",
-      "description": "Chaque visiteur peut faire un nombre fixe de requêtes par période. La durée de la période est la limite de requêtes divisée par le taux de recharge. Par exemple, une limite de 20 avec un taux de recharge de 10 par minute permet 20 requêtes toutes les 2 minutes. Chaque appel à l'API compte, pas seulement les questions. Une question peut donc utiliser plus d'une requête.",
+      "description": "Chaque visiteur peut faire un nombre fixe de requêtes par période. La durée de la période est la limite de requêtes divisée par le taux de recharge. Par exemple, une limite de 20 avec un taux de recharge de 10 par minute permet 20 requêtes toutes les 2 minutes. Chaque appel à l'API compte, pas seulement les questions. Une question peut donc utiliser plus d'une requête. Le budget de réponses anonymes est une seule limite partagée par tous les utilisateurs anonymes. Seules les réponses sont comptées. Lorsqu'il est épuisé, les utilisateurs anonymes doivent attendre la prochaine période. Il ne s'applique pas aux utilisateurs connectés.",
       "persistence": {
         "label": "Persistance du limiteur de débit (mémoire | Redis)"
       },
       "singleAnonymousChatRunEnabled": "Limiter les utilisateurs anonymes à une seule réponse active à la fois",
+      "anonymousChatRunBudget": "Budget de réponses anonymes (réponses par période, partagé par tous les utilisateurs anonymes)",
+      "anonymousChatRunBudgetWindowMinutes": "Période du budget de réponses anonymes (minutes)",
       "rateLimitCapacity": "Limite de requêtes par période (utilisateurs anonymes)",
       "rateLimitRefill": "Taux de recharge en requêtes par minute (utilisateurs anonymes)",
       "authenticatedRateLimitCapacity": "Limite de requêtes par période (utilisateurs connectés)",

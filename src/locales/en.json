@@ -1367,7 +1367,8 @@
       "invalidEmail": "Invalid email or ; spacing",
       "downloadWebPageCacheDurationHours": "Enter a whole number from 1 to 24.",
       "searchContextCacheDurationHours": "Enter a whole number from 1 to 24.",
-      "invalidSearchProvider": "Select a valid search provider."
+      "invalidSearchProvider": "Select a valid search provider.",
+      "positiveWholeNumber": "Enter a whole number of 1 or more."
     },
     "cache": { "title": "Cache", "saveLabel": "Save cache settings" },
     "general": {
@@ -1512,11 +1513,13 @@
     "rateLimiting": {
       "title": "Rate limiting",
       "saveLabel": "Save rate limiting",
-      "description": "Each visitor can make a set number of requests per time window. The window length is the request limit divided by the refill rate. For example, a limit of 20 with a refill rate of 10 per minute allows 20 requests every 2 minutes. Every API call counts, not just questions, so one question can use more than one request.",
+      "description": "Each visitor can make a set number of requests per time window. The window length is the request limit divided by the refill rate. For example, a limit of 20 with a refill rate of 10 per minute allows 20 requests every 2 minutes. Every API call counts, not just questions, so one question can use more than one request. The anonymous answer budget is one limit shared by all anonymous users. Only answers count toward it. When it runs out, anonymous users must wait for the next window. It does not apply to signed-in users.",
       "persistence": {
         "label": "Rate-limiter persistence (memory | Redis)"
       },
       "singleAnonymousChatRunEnabled": "Limit anonymous users to one active answer at a time",
+      "anonymousChatRunBudget": "Anonymous answer budget (answers per window, shared by all anonymous users)",
+      "anonymousChatRunBudgetWindowMinutes": "Anonymous answer budget window (minutes)",
       "rateLimitCapacity": "Request limit per window (anonymous users)",
       "rateLimitRefill": "Refill rate in requests per minute (anonymous users)",
       "authenticatedRateLimitCapacity": "Request limit per window (signed-in users)",

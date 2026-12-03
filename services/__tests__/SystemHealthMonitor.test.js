@@ -412,4 +412,48 @@ describe('SystemHealthMonitor', () => {
     settingsService.cache.siteStatus = 'available';
     expect(monitor.getNextRunDelay({ intervalMs: 1000 })).toBe(1000);
   });
+
+  it('emails every alert recipient with the error template when the anonymous chat budget runs out', async () => {
+    const { monitor, notifyService } = createMonitor();
+
+    const sent = await monitor.sendAnonymousChatBudgetAlert({ budget: 300, windowMinutes: 10 });
+
+    expect(sent).toBe(true);
+    expect(notifyService.sendEmail).toHaveBeenCalledTimes(2);
+    expect(notifyService.sendEmail).toHaveBeenCalledWith(expect.objectContaining({
+      email: 'ops@example.com',
+      templateId: 'tpl-error',
+      personalisation: expect.objectContaining({
+        service: 'anonymous-chat-budget',
+        cause: 'anonymous-chat-budget',
+        count: '300',
+        interval: '600',
+      }),
+    }));
+    expect(notifyService.sendEmail).toHaveBeenCalledWith(expect.objectContaining({ email: 'admin@example.com' }));
+  });
+
+  it('skips the anonymous chat budget alert when there is no error template', async () => {
+    const { monitor, settingsService, notifyService } = createMonitor();
+    settingsService.cache['systemHealth.errorTemplateId'] = '';
+
+    const sent = await monitor.sendAnonymousChatBudgetAlert({ budget: 300, windowMinutes: 10 });
+
+    expect(sent).toBe(false);
+    expect(notifyService.sendEmail).not.toHaveBeenCalled();
+  });
+
+  it('logs instead of throwing when the anonymous chat budget alert fails', async () => {
+    const { monitor, notifyService, loggingService } = createMonitor();
+    notifyService.sendEmail.mockRejectedValueOnce(new Error('notify down'));
+
+    const sent = await monitor.sendAnonymousChatBudgetAlert({ budget: 300, windowMinutes: 10 });
+
+    expect(sent).toBe(false);
+    expect(loggingService.error).toHaveBeenCalledWith(
+      'Anonymous chat budget alert email failed',
+      'system',
+      expect.any(Error)
+    );
+  });
 });
