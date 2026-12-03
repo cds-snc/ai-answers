@@ -15,9 +15,13 @@ const FINGERPRINT_EXEMPT_PATHS = [];
 /**
  * Checks if the URL matches any path in the given list.
  * Uses includes() for flexibility with query strings.
+ * Lower-cases the URL first (AIA-003): server.js turns on case-sensitive
+ * routing so /API/CHAT/CHAT-GRAPH-RUN never reaches the handler, and this keeps
+ * the check closed even if that setting is ever removed. Paths above are lower case.
  */
 function matchesPath(url, paths) {
-  return paths.some(path => url.includes(path));
+  const lowerUrl = url.toLowerCase();
+  return paths.some(path => lowerUrl.includes(path));
 }
 
 function saveSession(req, reason) {

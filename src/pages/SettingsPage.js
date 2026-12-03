@@ -107,6 +107,8 @@ const SETTINGS_LOAD_DEFAULTS = {
   'session.authenticatedTTLMinutes': '60',
   'session.rateLimitPersistence': 'memory',
   'session.singleAnonymousChatRunEnabled': 'true',
+  'session.anonymousChatRunBudget': '300',
+  'session.anonymousChatRunBudgetWindowMinutes': '10',
   'session.managementEnabled': 'true',
   'session.type': 'memory',
   'metrics.type': 'memory',
@@ -141,7 +143,8 @@ const SECTION_KEYS = {
     'session.defaultTTLMinutes', 'session.authenticatedTTLMinutes', 'session.maxActiveSessions',
   ],
   rateLimiting: [
-    'session.rateLimitPersistence', 'session.singleAnonymousChatRunEnabled', 'session.rateLimitCapacity',
+    'session.rateLimitPersistence', 'session.singleAnonymousChatRunEnabled',
+    'session.anonymousChatRunBudget', 'session.anonymousChatRunBudgetWindowMinutes', 'session.rateLimitCapacity',
     'session.rateLimitRefillPerSec', 'session.authenticatedRateLimitCapacity', 'session.authenticatedRateLimitRefillPerSec',
   ],
   redaction: [
@@ -212,6 +215,8 @@ const FIELD_META = {
   'session.maxActiveSessions': { fieldId: 'session-max-sessions', labelKey: 'settings.session.maxActiveSessions' },
   'session.rateLimitPersistence': { fieldId: 'session-rate-persistence', labelKey: 'settings.rateLimiting.persistence.label' },
   'session.singleAnonymousChatRunEnabled': { fieldId: 'session-single-anonymous-chat-run', labelKey: 'settings.rateLimiting.singleAnonymousChatRunEnabled' },
+  'session.anonymousChatRunBudget': { fieldId: 'session-anonymous-chat-budget', labelKey: 'settings.rateLimiting.anonymousChatRunBudget' },
+  'session.anonymousChatRunBudgetWindowMinutes': { fieldId: 'session-anonymous-chat-budget-window', labelKey: 'settings.rateLimiting.anonymousChatRunBudgetWindowMinutes' },
   'session.rateLimitCapacity': { fieldId: 'session-rate-capacity', labelKey: 'settings.rateLimiting.rateLimitCapacity' },
   'session.rateLimitRefillPerSec': { fieldId: 'session-rate-refill', labelKey: 'settings.rateLimiting.rateLimitRefill' },
   'session.authenticatedRateLimitCapacity': { fieldId: 'session-authenticated-rate-capacity', labelKey: 'settings.rateLimiting.authenticatedRateLimitCapacity' },
@@ -299,6 +304,8 @@ const SettingsPage = ({ lang = 'en' }) => {
   // Rate-limiter persistence mode.
   const [rateLimitPersistence, setRateLimitPersistence] = useState('memory');
   const [singleAnonymousChatRunEnabled, setSingleAnonymousChatRunEnabled] = useState('true');
+  const [anonymousChatRunBudget, setAnonymousChatRunBudget] = useState(300);
+  const [anonymousChatRunBudgetWindowMinutes, setAnonymousChatRunBudgetWindowMinutes] = useState(10);
   const [maxActiveSessions, setMaxActiveSessions] = useState('');
   const [sessionManagementEnabled, setSessionManagementEnabled] = useState('true');
   // Session store type. UI says DocumentDB; persisted value remains 'mongo'.
@@ -466,6 +473,8 @@ const SettingsPage = ({ lang = 'en' }) => {
       const persistenceNorm = (settings['session.rateLimitPersistence'] || '').toString().trim().toLowerCase();
       setRateLimitPersistence(persistenceNorm === 'redis' ? 'redis' : 'memory');
       setSingleAnonymousChatRunEnabled(String(settings['session.singleAnonymousChatRunEnabled'] ?? 'true'));
+      setAnonymousChatRunBudget(Number(settings['session.anonymousChatRunBudget']));
+      setAnonymousChatRunBudgetWindowMinutes(Number(settings['session.anonymousChatRunBudgetWindowMinutes']));
       setSessionManagementEnabled(String(settings['session.managementEnabled'] ?? 'true'));
       const storeNorm = (settings['session.type'] || '').toString().trim().toLowerCase();
       setSessionStoreType(['mongo', 'mongodb', 'redis'].includes(storeNorm) ? storeNorm : 'memory');
@@ -1468,6 +1477,44 @@ const SettingsPage = ({ lang = 'en' }) => {
           <option value="true">{t('common.yes')}</option>
           <option value="false">{t('common.no')}</option>
         </select>
+
+          {fieldErrors['session.anonymousChatRunBudget'] && (
+            <FeedbackInlineError id="session-anonymous-chat-budget-error" message={fieldErrors['session.anonymousChatRunBudget']} announce={false} />
+          )}
+        <label htmlFor="session-anonymous-chat-budget" className="filter-label display-block mt-200">
+          {t('settings.rateLimiting.anonymousChatRunBudget')}
+        </label>
+        <input
+          id="session-anonymous-chat-budget"
+          className="filter-input"
+          type="number"
+          min="1"
+          step="1"
+          value={anonymousChatRunBudget}
+          onChange={(e) => { const v = e.target.value; setAnonymousChatRunBudget(v); stageChange('session.anonymousChatRunBudget', v); }}
+          onBlur={() => defaultEmptyNumberOnBlur(anonymousChatRunBudget, setAnonymousChatRunBudget, 'session.anonymousChatRunBudget')}
+          disabled={sectionSaving.rateLimiting}
+          aria-describedby={fieldErrors['session.anonymousChatRunBudget'] ? 'session-anonymous-chat-budget-error' : undefined}
+        />
+
+          {fieldErrors['session.anonymousChatRunBudgetWindowMinutes'] && (
+            <FeedbackInlineError id="session-anonymous-chat-budget-window-error" message={fieldErrors['session.anonymousChatRunBudgetWindowMinutes']} announce={false} />
+          )}
+        <label htmlFor="session-anonymous-chat-budget-window" className="filter-label display-block mt-200">
+          {t('settings.rateLimiting.anonymousChatRunBudgetWindowMinutes')}
+        </label>
+        <input
+          id="session-anonymous-chat-budget-window"
+          className="filter-input"
+          type="number"
+          min="1"
+          step="1"
+          value={anonymousChatRunBudgetWindowMinutes}
+          onChange={(e) => { const v = e.target.value; setAnonymousChatRunBudgetWindowMinutes(v); stageChange('session.anonymousChatRunBudgetWindowMinutes', v); }}
+          onBlur={() => defaultEmptyNumberOnBlur(anonymousChatRunBudgetWindowMinutes, setAnonymousChatRunBudgetWindowMinutes, 'session.anonymousChatRunBudgetWindowMinutes')}
+          disabled={sectionSaving.rateLimiting}
+          aria-describedby={fieldErrors['session.anonymousChatRunBudgetWindowMinutes'] ? 'session-anonymous-chat-budget-window-error' : undefined}
+        />
 
           {fieldErrors['session.rateLimitCapacity'] && (
             <FeedbackInlineError id="session-rate-capacity-error" message={fieldErrors['session.rateLimitCapacity']} announce={false} />
