@@ -1,5 +1,26 @@
 # Changelog
 
+## [1.218.0](https://github.com/cds-snc/ai-answers/compare/v1.217.0...v1.218.0) (2026-12-03)
+
+
+### Features
+
+* add "- Canada.ca" to public page titles ([e210385](https://github.com/cds-snc/ai-answers/commit/e210385d480ac5d0b4ae1e2a61a403ba4a4c1534))
+
+
+### Bug Fixes
+
+* cap anonymous chat runs site-wide (AIA-003) ([b16f16a](https://github.com/cds-snc/ai-answers/commit/b16f16a03623be3aaafcd334416c521daa6231a4))
+* lock the load balancer to Akamai with a secret header ([75e85df](https://github.com/cds-snc/ai-answers/commit/75e85dffcc8e8ffda04a4b5e8630bdfa3dfb48ad))
+* omit session rows from import skip examples ([a64ddf5](https://github.com/cds-snc/ai-answers/commit/a64ddf588f2d9df550743ab2a0a823a9ba35cea6))
+
+
+### Miscellaneous Chores
+
+* **deps:** bump http-proxy-middleware to 3.0.11 ([ca31d26](https://github.com/cds-snc/ai-answers/commit/ca31d2617c04f4ca45e9c5d06f0e9a5612e91132))
+* **deps:** override js-yaml to 4.3.2 ([f4438b8](https://github.com/cds-snc/ai-answers/commit/f4438b88ccaf06c4750b345a9ae8b59dc1882a69))
+* remove unreachable sessionstate import key ([7750eb3](https://github.com/cds-snc/ai-answers/commit/7750eb3d689e53dbe0389499d19f14ef9dd3afe1))
+
 ## [1.217.0](https://github.com/cds-snc/ai-answers/compare/v1.216.1...v1.217.0) (2026-12-03)
 
 
