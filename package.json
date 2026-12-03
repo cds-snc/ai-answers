@@ -144,6 +144,12 @@
   "overrides": {
     "brace-expansion": "5.0.13",
     "cross-spawn": "7.1.0",
+    "nodemon": {
+      "minimatch": "11.0.10"
+    },
+    "@ts-morph/common": {
+      "minimatch": "11.0.10"
+    },
     "sharp": "0.35.5",
     "postcss-svgo": {
       "svgo": "2.8.1"
