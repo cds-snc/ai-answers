@@ -3,10 +3,10 @@
   "version": "1.0.0",
   "type": "module",
   "private": true,
-  "packageManager": "npm@11.19.1",
+  "packageManager": "npm@11.21.3",
   "engines": {
-    "node": "24.22.1",
-    "npm": "11.19.1"
+    "node": "24.23.0",
+    "npm": "11.21.3"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.33.1",

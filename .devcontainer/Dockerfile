@@ -1,4 +1,4 @@
-FROM node:24.22.1
+FROM node:24.23.0
 
 # Install basic development tools
 RUN apt-get update && apt-get install -y \
