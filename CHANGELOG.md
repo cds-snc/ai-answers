@@ -1,5 +1,41 @@
 # Changelog
 
+## [1.217.0](https://github.com/cds-snc/ai-answers/compare/v1.216.1...v1.217.0) (2026-12-03)
+
+
+### Features
+
+* add CAF Offer partner group for DND-MDN ([0c430e1](https://github.com/cds-snc/ai-answers/commit/0c430e16d92182f8054aa34269770510becc5c48))
+* add CAF Offer partner group for DND-MDN ([040fb86](https://github.com/cds-snc/ai-answers/commit/040fb8673be691552bd59f14135fe3c40c184825))
+
+
+### Bug Fixes
+
+* let screen readers read Canada.ca in paragraphs as plain text ([621f619](https://github.com/cds-snc/ai-answers/commit/621f619f979dbcadb98f326a45324994a4128ba1))
+
+
+### Documentation
+
+* note that a label's aria-label needs aria-labelledby ([497f4dd](https://github.com/cds-snc/ai-answers/commit/497f4dd550b134e79d47077487d0194a4456e5d2))
+
+
+### Miscellaneous Chores
+
+* bump Node.js to 24.23.0 and npm to 11.21.3 ([b2739d9](https://github.com/cds-snc/ai-answers/commit/b2739d9ca2659312187dd46dcee8efc6c9c2fd40))
+* bump Node.js to 24.23.0 and npm to 11.21.3 ([f1e6d9f](https://github.com/cds-snc/ai-answers/commit/f1e6d9fad4aaf52910a3e4156b43f4a6063d7b80))
+* **deps:** bump react-router-dom to 7.18.7 ([c5964da](https://github.com/cds-snc/ai-answers/commit/c5964daf4a6f3c0889a0402fb212afe134b7fe43))
+* **deps:** bump react-router-dom to 7.18.7 ([752bc43](https://github.com/cds-snc/ai-answers/commit/752bc43fbcabc2bac3075f3b9579c31efc625e10))
+* **deps:** override brace-expansion to 5.0.13 ([384974d](https://github.com/cds-snc/ai-answers/commit/384974dc953611b38403e051cb1696d05860227b))
+* **deps:** override brace-expansion to 5.0.13 ([73d8251](https://github.com/cds-snc/ai-answers/commit/73d8251002606b546556cc737e9a6e8c5f74de1b))
+* **deps:** override minimatch to 11.0.10 ([d56bd80](https://github.com/cds-snc/ai-answers/commit/d56bd806fa0ac831e3ad550e7c69c03f273529ca))
+* **deps:** override minimatch to 11.0.10 ([a1dac08](https://github.com/cds-snc/ai-answers/commit/a1dac085f442de4eb159c22c226754b04384e60a))
+* **deps:** override tar to 8.0.5 ([d2997e4](https://github.com/cds-snc/ai-answers/commit/d2997e422e117d0a78cbcec6bb51b0e941ca22fd))
+* **deps:** override tar to 8.0.5 ([17d7a1b](https://github.com/cds-snc/ai-answers/commit/17d7a1b68e5846d45a853d30546065bd496f5814))
+* **deps:** override ws to 8.23.0 ([9775260](https://github.com/cds-snc/ai-answers/commit/97752606c0c9cebc069487a86909e88d450fe5ee))
+* **deps:** override ws to 8.23.0 ([85e8e93](https://github.com/cds-snc/ai-answers/commit/85e8e93fa52aab719804e8e64604897be6ee91d0))
+* **deps:** override zod to 4.6.7 ([b625d9e](https://github.com/cds-snc/ai-answers/commit/b625d9e7ff8556b1e561512dc1579c47de7bd9b8))
+* **deps:** override zod to 4.6.7 ([cb15453](https://github.com/cds-snc/ai-answers/commit/cb1545310f8fcd385c81c55661126047ea0f36a5))
+
 ## [1.216.1](https://github.com/cds-snc/ai-answers/compare/v1.216.0...v1.216.1) (2026-12-02)
 
 
