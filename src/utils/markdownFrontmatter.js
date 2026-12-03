@@ -6,7 +6,7 @@
 // markdown files the same way React does on the client, instead of a second
 // hand-written parser that can drift from it.
 //
-// TODO: add js-yaml to package.json `dependencies` (`npm install js-yaml@4.3.1`,
+// TODO: add js-yaml to package.json `dependencies` (`npm install js-yaml@4.3.2`,
 // matching the existing `overrides` pin). This file is now imported by the
 // server at startup (server/server.js -> renderIndexHtml.js), but js-yaml is
 // only listed under `overrides` - it reaches the production image (`npm ci
