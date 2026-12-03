@@ -540,8 +540,7 @@ async function processLines(lines, collections, stats, collectionFilter = () => 
       // to prevent duplicate imports when _id differs but unique field matches
       const uniqueKeyMap = {
         user: 'email',
-        setting: 'key',
-        sessionstate: 'sessionId'
+        setting: 'key'
       };
 
       const uniqueField = uniqueKeyMap[collectionName];
