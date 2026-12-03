@@ -161,7 +161,7 @@ describe('AccountPage', () => {
     expect(screen.queryByLabelText('account.group')).toBeNull();
 
     fireEvent.change(screen.getByLabelText('account.institution'), { target: { value: 'DND-MDN' } });
-    expect(groupValues()).toEqual(['', 'Military transitions']);
+    expect(groupValues()).toEqual(['', 'Military transitions', 'CAF Offer']);
 
     fireEvent.change(screen.getByLabelText('account.institution'), { target: { value: 'CEO-BEC' } });
     expect(groupValues()).toEqual(['', 'AI Answers QA']);
