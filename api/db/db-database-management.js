@@ -12,11 +12,14 @@ import crypto from 'crypto'; // Import crypto for generating UUIDs
 
 const EXPERT_EVAL_CHATS_SCOPE = 'expertEvalChats';
 
-// Left out of export and import. A remembered-device row is useless without
-// its token hash, which exports leave out (select: false in
-// models/trustedDevice.js), and the unique index on that hash would reject the
-// rows anyway. After a restore, users just enter a 2FA code again.
-const NOT_EXPORTED = new Set(['trusteddevice']);
+// Left out of export and import.
+// - trusteddevice: a remembered-device row is useless without its token hash,
+//   which exports leave out (select: false in models/trustedDevice.js), and
+//   the unique index on that hash would reject the rows anyway. After a
+//   restore, users just enter a 2FA code again.
+// - sessionstate: short-lived metrics keyed by the raw session ID. A restore
+//   does not need them, and the file would carry those IDs off the server.
+const NOT_EXPORTED = new Set(['trusteddevice', 'sessionstate']);
 const isExportable = (name) => !NOT_EXPORTED.has(String(name || '').toLowerCase());
 
 function addIdPaginationFilter(queryFilter, lastId) {
@@ -494,6 +497,14 @@ async function processLines(lines, collections, stats, collectionFilter = () => 
       }
       const collectionName = String(collection).toLowerCase();
 
+      // Not exported, so not imported. Checked before the subset filter:
+      // that filter copies skipped lines into the response as examples,
+      // and these rows carry secrets (session ids, device token hashes).
+      if (!isExportable(collectionName)) {
+        stats.skipped++;
+        continue;
+      }
+
       // If client requested a subset of collections, skip others
       if (!collectionFilter(collectionName)) {
         stats.skipped++;
@@ -504,12 +515,6 @@ async function processLines(lines, collections, stats, collectionFilter = () => 
         } catch (e) {
           // ignore push errors
         }
-        continue;
-      }
-
-      // Older export files may still hold these rows.
-      if (!isExportable(collectionName)) {
-        stats.skipped++;
         continue;
       }
 
@@ -535,8 +540,7 @@ async function processLines(lines, collections, stats, collectionFilter = () => 
       // to prevent duplicate imports when _id differs but unique field matches
       const uniqueKeyMap = {
         user: 'email',
-        setting: 'key',
-        sessionstate: 'sessionId'
+        setting: 'key'
       };
 
       const uniqueField = uniqueKeyMap[collectionName];

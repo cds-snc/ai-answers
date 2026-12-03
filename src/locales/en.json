@@ -846,7 +846,7 @@
     "session": {
       "title": "Sessions",
       "filterLabel": "Filter sessions",
-      "sessionId": "Session ID",
+      "sessionId": "Session label",
       "sessionType": "Session type",
       "sessionTypes": {
         "auth": "Authenticated session",

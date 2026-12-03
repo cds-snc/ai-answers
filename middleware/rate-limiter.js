@@ -393,7 +393,8 @@ async function buildMiddlewareInternal() {
       res.on?.('finish', releaseOnce);
       res.on?.('close', releaseOnce);
 
-      // console.log(`RateLimiter: allowed request for key=${key} (auth=${isAuthenticated}) remaining=${reward.remainingPoints}`);
+      // Never log `key`: it contains the raw session ID (security review theme 3, AIA-004).
+      // console.log(`RateLimiter: allowed request keyType=${keyType} (auth=${isAuthenticated}) remaining=${reward.remainingPoints}`);
       return next();
     } catch (rej) {
       releaseChatRun();

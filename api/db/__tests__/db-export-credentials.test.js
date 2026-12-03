@@ -3,6 +3,7 @@ import handler from '../db-database-management.js';
 import dbConnect from '../db-connect.js';
 import { User } from '../../../models/user.js';
 import { TrustedDevice } from '../../../models/trustedDevice.js';
+import { SessionState } from '../../../models/sessionState.js';
 import { Chat } from '../../../models/chat.js';
 import { Interaction } from '../../../models/interaction.js';
 import { ExpertFeedback } from '../../../models/expertFeedback.js';
@@ -103,6 +104,20 @@ describe('database export leaves out sign-in secrets', () => {
     expect(JSON.stringify(res.payload)).not.toContain('device-token-hash');
   });
 
+  it('session state is not exported', async () => {
+    // The rows are keyed by the raw session ID. They are short-lived metrics
+    // and a restore does not need them.
+    await dbConnect();
+    await SessionState.create({ sessionId: 'raw-session-id' });
+
+    const list = await call('GET', { query: { collection: 'All' } });
+    expect(list.payload.collections).not.toContain('sessionstate');
+
+    const res = await call('GET', { query: { collection: 'sessionstate' } });
+    expect(res.statusCode).toBe(400);
+    expect(JSON.stringify(res.payload)).not.toContain('raw-session-id');
+  });
+
   it('a trusted device query leaves out the token hash', async () => {
     await dbConnect();
     const user = await makeUserWithSecrets();
@@ -186,5 +201,42 @@ describe('database import of trusted devices', () => {
 
     expect(res.payload.stats).toMatchObject({ inserted: 0, failed: 0, skipped: 2 });
     expect(await TrustedDevice.countDocuments()).toBe(0);
+  });
+});
+
+describe('database import of session state', () => {
+  it('skips rows from older export files that still have them', async () => {
+    await dbConnect();
+    const lines = ['a', 'b'].map(id => JSON.stringify({
+      collection: 'sessionstate',
+      doc: { sessionId: `raw-session-${id}` }
+    })).join('\n');
+
+    const res = await call('POST', {
+      body: { chunkIndex: 0, totalChunks: 1, fileName: 'old-export.jsonl', chunkPayload: lines, collection: 'All' }
+    });
+
+    expect(res.payload.stats).toMatchObject({ inserted: 0, failed: 0, skipped: 2 });
+    expect(JSON.stringify(res.payload)).not.toContain('raw-session-');
+    expect(await SessionState.countDocuments()).toBe(0);
+  });
+
+  it('a partial import does not return session rows as skipped examples', async () => {
+    // Importing one collection skips the rest and returns those lines as
+    // examples. Session rows are keyed by the raw session id, so they must
+    // not be among the lines sent back.
+    await dbConnect();
+    const lines = ['a', 'b'].map(id => JSON.stringify({
+      collection: 'sessionstate',
+      doc: { sessionId: `raw-session-${id}` }
+    })).join('\n');
+
+    const res = await call('POST', {
+      body: { chunkIndex: 0, totalChunks: 1, fileName: 'old-export.jsonl', chunkPayload: lines, collection: 'user' }
+    });
+
+    expect(res.payload.stats).toMatchObject({ inserted: 0, failed: 0, skipped: 2, skippedExamples: [] });
+    expect(JSON.stringify(res.payload)).not.toContain('raw-session-');
+    expect(await SessionState.countDocuments()).toBe(0);
   });
 });
