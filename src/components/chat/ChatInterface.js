@@ -762,12 +762,9 @@ const ChatInterface = ({
                       </p>
                       {message.searchUrl && (
                         <>
-                          <CanadaCaAccessibleLabel
-                            as="p"
-                            className="error-message"
-                            text={safeT("homepage.chat.messages.shortQueryDetails")}
-                            lang={lang}
-                          />
+                          <p className="error-message">
+                            {safeT("homepage.chat.messages.shortQueryDetails")}
+                          </p>
                           <p className="error-message">
                             {/* Link accessible name must stay one atomic string, so the
                                 appended search query is folded into `text` rather than

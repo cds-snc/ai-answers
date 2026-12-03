@@ -258,7 +258,9 @@ const HomePage = ({ lang = "en" }) => {
           text={t("homepage.subtitle")}
           lang={lang}
         />
-        <CanadaCaAccessibleLabel as="p" className="mb-200" text={t("homepage.intro.researchOnly")} lang={lang} />
+        <p className="mb-200">
+          {t("homepage.intro.researchOnly")}
+        </p>
         <GcdsDetails
           detailsTitle={t("homepage.privacy.title")}
           className="mb-400"
@@ -312,7 +314,7 @@ const HomePage = ({ lang = "en" }) => {
       </div>
       <div className="mb-600 container-custom">
         <p className="mb-300">
-          <CanadaCaAccessibleLabel as="span" text={t("homepage.about.builtBy")} lang={lang} />{" "}
+          {t("homepage.about.builtBy")}{" "}
           <a href={getPath('about', lang)}>
             {t("homepage.about.learnMore")}
           </a>.
