@@ -41,6 +41,12 @@ inputs = {
   vpc_private_subnet_ids = dependency.network.outputs.vpc_private_subnet_ids
   vpc_public_subnet_ids  = dependency.network.outputs.vpc_public_subnet_ids
   vpc_cidr_block         = dependency.network.outputs.vpc_cidr_block
+
+  # Origin lock: leave false until GET /__origin-check returns 200 through
+  # Akamai, then set true in its own PR. The secret comes from the
+  # PROD_ORIGIN_VERIFY_SECRET GitHub secret. See
+  # docs/architecture/infrastructure-diagram.md.
+  origin_lock_enforced = false
 }
 
 include {
