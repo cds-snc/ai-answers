@@ -33,6 +33,8 @@ export function canadaCaAriaLabel(text, lang = 'en') {
 // Only elements that can take an accessible name. On <p>/<span>/<div>,
 // screen readers ignore aria-label, and the aria-hidden text leaves them
 // nothing to read, so the whole element goes silent. Use plain text there.
+// <label> has no role of its own: its aria-label is only read when the
+// field points to it with aria-labelledby (as the chat textarea does).
 const NAMEABLE_ELEMENTS = new Set(['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'a', 'button', 'label']);
 
 // Shared implementation of the canadaCaAriaLabel atomic-name pattern (see the
