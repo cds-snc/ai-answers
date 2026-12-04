@@ -84,26 +84,28 @@ const SourceViewComponent = ({
       {onFeedback && (
         <div className="feedback-container mt-200">
           <span className="feedback-text" aria-hidden="true">{t("homepage.feedback.question")} </span>
-          <button
-            className="feedback-link button-as-link feedback-icon-up"
-            onClick={() => onFeedback(true)}
-            tabIndex="0"
-            aria-label={`${t("homepage.feedback.question")} ${t("homepage.feedback.useful")}`}
-          >
-            {t("homepage.feedback.useful")}
-          </button>
-          <span className="feedback-separator">·</span>
-          <span className="feedback-text">{t("homepage.feedback.or")}</span>
-          <span className="feedback-separator">·</span>
-          <button
-            ref={noButtonRef}
-            className="feedback-link button-as-link feedback-icon-down"
-            onClick={() => onFeedback(false)}
-            tabIndex="0"
-            aria-label={`${t("homepage.feedback.question")} ${t("homepage.feedback.notUseful")}`}
-          >
-            {t("homepage.feedback.notUseful")}
-          </button>
+          {/* Grouped like FeedbackComponent's choices: the space between them
+              only shows when they're side by side. */}
+          <span className="feedback-choices">
+            <button
+              className="feedback-link button-as-link feedback-icon-up"
+              onClick={() => onFeedback(true)}
+              tabIndex="0"
+              aria-label={`${t("homepage.feedback.question")} ${t("homepage.feedback.useful")}`}
+            >
+              {t("homepage.feedback.useful")}
+            </button>
+            <span className="feedback-separator">·</span>
+            <button
+              ref={noButtonRef}
+              className="feedback-link button-as-link feedback-icon-down"
+              onClick={() => onFeedback(false)}
+              tabIndex="0"
+              aria-label={`${t("homepage.feedback.question")} ${t("homepage.feedback.notUseful")}`}
+            >
+              {t("homepage.feedback.notUseful")}
+            </button>
+          </span>
         </div>
       )}
     </div>

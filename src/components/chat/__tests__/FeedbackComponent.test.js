@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import React from 'react';
-import { cleanup, render, fireEvent, screen, act } from '@testing-library/react';
+import { cleanup, render, fireEvent, screen, act, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../../hooks/useTranslations.js', () => ({
@@ -149,6 +149,18 @@ describe('FeedbackComponent — expert eval submit', () => {
     questionLanguage: 'eng',
     sentencesEnglish: ['Can I renew online?'],
   };
+
+  it('moves focus onto the "Thank you" success box, which is not also announced', async () => {
+    mockUseHasAnyRole.mockReturnValue(true);
+    renderComponent({ ...directProps, onExpertFeedbackChange: vi.fn(), onThankYouDismissed: vi.fn() });
+
+    fireEvent.click(screen.getByText('homepage.feedback.useful'));
+
+    const thankYou = (await screen.findByText('homepage.feedback.thankYou')).closest('.status-message--success-box');
+    expect(thankYou).not.toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(thankYou));
+    expect(thankYou.getAttribute('data-announced-via')).toBe('focus');
+  });
 
   it('hands the saved evaluation up as soon as it saves, and keeps "Thank you" showing', async () => {
     mockUseHasAnyRole.mockReturnValue(true);

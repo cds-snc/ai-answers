@@ -236,12 +236,20 @@ const FeedbackComponent = ({
 
   if (feedbackGiven) {
     return (
-      // Focus is moved here (thankYouRef), which reads it — no live region
-      // on top, that's a double read.
-      <p className="thank-you" ref={thankYouRef} tabIndex={-1} lang={lang}>
-        <span className="gcds-icon fa fa-solid fa-check-circle" aria-hidden="true"></span>
-        {t("homepage.feedback.thankYou")}
-      </p>
+      // Focus is moved here (thankYouRef), which reads it — so
+      // announce={false}: a live announcement on top is a double read.
+      // StatusMessage for the success box look only.
+      <div lang={lang}>
+        <StatusMessage
+          ref={thankYouRef}
+          tabIndex={-1}
+          className="focus-target"
+          variant="success"
+          announce={false}
+          announcedVia="focus"
+          message={t("homepage.feedback.thankYou")}
+        />
+      </div>
     );
   }
   if (feedbackError) {
@@ -371,7 +379,9 @@ const FeedbackComponent = ({
           {t("homepage.feedback.viewSource")}
         </button>
       ) : (
-        <>
+        // One group, so the space between the two choices only shows when
+        // they're side by side, not before "Needs improvement" when it wraps.
+        <span className="feedback-choices">
           <button
             ref={usefulButtonRef}
             className="feedback-link button-as-link feedback-icon-up"
@@ -382,8 +392,6 @@ const FeedbackComponent = ({
             {t("homepage.feedback.useful")}
           </button>
           <span className="feedback-separator">·</span>
-          <span className="feedback-text">{t("homepage.feedback.or")}</span>
-          <span className="feedback-separator">·</span>
           <button
             ref={noButtonRef}
             className="feedback-link button-as-link feedback-icon-down"
@@ -393,7 +401,7 @@ const FeedbackComponent = ({
           >
             {t("homepage.feedback.notUseful")}
           </button>
-        </>
+        </span>
       )}
 
       {/* Add the skip link after the other buttons, in the same line */}
