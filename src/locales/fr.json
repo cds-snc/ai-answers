@@ -26,7 +26,6 @@
       "question": "Cette réponse était-elle utile ?",
       "useful": "Bonne",
       "notUseful": "Nécessite une amélioration",
-      "or": "ou",
       "viewSource": "Consulter le texte source en anglais",
       "thankYou": "Merci d'avoir donné votre rétroaction !",
       "error": "Erreur lors de la soumission de la rétroaction, contactez l'administrateur.",
@@ -82,6 +81,14 @@
       "serviceUnavailable": "Réponses IA est indisponible jusqu'à demain en raison de l'atteinte des limites d'utilisation quotidiennes. Veuillez revenir plus tard."
     },
     "chat": {
+      "copyConversation": {
+        "button": "Tout copier",
+        "buttonCopied": "Copiée",
+        "copied": "Conversation copiée.",
+        "error": "Impossible de copier la conversation. Réessayez.",
+        "questionLabel": "Question",
+        "answerLabel": "Réponse"
+      },
       "chatId": "ID de chat",
       "scenarioOverride": {
         "banner": "Mise à l'essai d'un scénario {department}",

@@ -251,6 +251,89 @@
 .feedback-container p {
   margin-bottom: 10px;
 }
+
+/* Newest answer: one bordered box (the look .feedback-container has on its
+   own) holding the feedback on the left and Copy chat on the right. The
+   feedback's own box is dropped inside it so there's only one border.
+   Wraps to its own line when the feedback grows (rating form). */
+.answer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  background-color: #fff;
+  border: solid 1px #d9d9d9;
+  border-radius: 0.5rem;
+  padding: 1rem 1.25rem;
+}
+
+.answer-actions > .feedback-container {
+  border: none;
+  border-radius: 0;
+  padding: 0;
+}
+
+/* The feedback starts at its natural one-line width and grows to fill the
+   row, so it isn't squeezed to make room for the button. When both fit,
+   the button sits on the right; when they don't, it wraps to its own line
+   (on the left on phones, on the right from tablet width up). */
+.answer-actions > :not(.copy-conversation) {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Phones and small tablets: the feedback question on its own line, with the
+   choices under it, rather than breaking wherever the width runs out; and
+   Copy chat under the feedback. */
+@media only screen and (width < 48em) {
+  .feedback-container > .feedback-text:first-child {
+    display: block;
+    margin-bottom: 0.75rem;
+  }
+
+  /* Always stacked: feedback, then Copy chat on its own line on the left,
+     with more room between the rows. */
+  .answer-actions {
+    flex-direction: column;
+    align-items: flex-start;
+    row-gap: 1rem;
+  }
+
+  .answer-actions > :not(.copy-conversation) {
+    width: 100%;
+  }
+
+  /* The empty spacer before the hidden skip link would otherwise add a
+     blank line once the question and choices are stacked. */
+  .feedback-container > .feedback-separator:empty {
+    display: none;
+  }
+}
+
+/* Copy button, with the failure message under it when a copy fails. */
+.answer-actions > .copy-conversation {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+/* Copy chat is hidden while a feedback form is open (public reasons, expert
+   rating, or the source-text view: all .expert-rating-container), so the
+   form is the only action in the box. It's back for "Thank you". */
+.answer-actions:has(.expert-rating-container) > .copy-conversation {
+  display: none;
+}
+
+/* Tablets and up: keep the button on the right, even when it has to drop
+   below the feedback. */
+@media only screen and (width >= 48em) {
+  .answer-actions > .copy-conversation {
+    margin-left: auto;
+    align-items: flex-end;
+  }
+}
+
 /* Search results panel: one <dl> per result. Long URLs have no spaces to
    wrap at, so break them only where needed to stay inside the panel. */
 /* Outranks .review-details dl's margin and 13rem label column further
@@ -533,7 +616,6 @@
   padding-right: 10px;
   color: var(--gcds-link-default);
   margin-right: 8px;
-  margin-left: 8px;
   text-decoration-thickness: var(--gcds-link-decoration-thickness);
   text-underline-offset: var(--gcds-link-underline-offset);
   text-decoration: underline;
@@ -549,6 +631,53 @@
    link's own hardcoded magic number. */
 .feedback-link.font-size-text-sm-nr {
   font-size: var(--gcds-font-sizes-text-small) !important;
+}
+
+/* Space before the second choice (No / Needs improvement), so the two
+   don't run together side by side. */
+.feedback-link.feedback-icon-down {
+  margin-left: 8px;
+}
+
+/* Good · Needs improvement as one group: the gaps sit between the items
+   only when they share a line, so nothing is left hanging at the start of a
+   line when they wrap. Their own margins and padding are dropped in favour
+   of the gap. */
+.feedback-choices {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.5rem;
+  row-gap: 4px;
+}
+
+.feedback-choices .feedback-link {
+  margin: 0;
+  padding-right: 0;
+}
+
+/* Small phones (GC DS's smallest breakpoint): the two choices stack, one per
+   line, flush left, without the dot. Same for both versions: Yes · No
+   (public) and Good · Needs improvement (admin). */
+@media only screen and (width < 31em) {
+  .feedback-buttons,
+  .feedback-choices {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    row-gap: 0.75rem;
+  }
+
+  .feedback-buttons .feedback-separator,
+  .feedback-choices .feedback-separator {
+    display: none;
+  }
+
+  .feedback-buttons .feedback-link,
+  .feedback-choices .feedback-link {
+    margin: 0;
+    padding-right: 0;
+  }
 }
 
 .feedback-link:hover {
@@ -667,11 +796,6 @@
     font-weight: 400 !important;
 }
 
-.thank-you span {
-  margin-right: 6px;
-  color: var(--gcds-notice-success-text);
-}
-
 .close-icon {
   position: absolute;
   right: 10px;
@@ -679,13 +803,6 @@
   font-size: 24px;
   cursor: pointer;
   z-index: 1;
-}
-
-.thank-you {
-  color: var(--gcds-notice-success-text);
-  font-weight: 500;
-  font-size: 18px;
-  margin: 1em 1em 1em 1em;
 }
 
 /* Add spacing between sections */

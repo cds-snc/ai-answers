@@ -16,6 +16,7 @@ import { getCitationUrl } from '../../utils/getCitationUrl.js';
 import { getAnswerLanguage, toLangAttr } from '../../utils/answerLanguage.js';
 import { useHasAnyRole } from '../RoleBasedUI.js';
 import { isGovernmentReferringUrl } from '../../utils/chat/referringUrl.js';
+import { decodeHTMLEntities, extractSentences } from '../../utils/chat/answerCopyText.js';
 
 // Minimum gap between real-backend-status live-region announcements, so a
 // fast-moving backend can't fire several in rapid succession — see the
@@ -27,35 +28,6 @@ const STATUS_ANNOUNCE_THROTTLE_MS = 4000;
 // which shares this clock with the throttled effect above so the two can't
 // land back to back.
 const STILL_WORKING_INTERVAL_MS = 6000;
-
-// Utility functions go here, before the component
-const decodeHTMLEntities = (text) => {
-  const entities = {
-    '&nbsp;': '\u00A0',  // Non-breaking space
-    '&amp;': '&',
-    '&lt;': '<',
-    '&gt;': '>',
-    '&quot;': '"',
-    '&#39;': "'",
-    '&apos;': "'",
-  };
-
-  let decoded = text;
-  Object.entries(entities).forEach(([entity, char]) => {
-    decoded = decoded.split(entity).join(char);
-  });
-  return decoded;
-};
-
-const extractSentences = (paragraph) => {
-  const sentenceRegex = /<s-?\d+>(.*?)<\/s-?\d+>/g;
-  const sentences = [];
-  let match;
-  while ((match = sentenceRegex.exec(paragraph)) !== null) {
-    sentences.push(match[1].trim());
-  }
-  return sentences.length > 0 ? sentences : [paragraph];
-};
 
 const ChatAppContainer = ({ lang = 'en', chatId, readOnly = false, initialMessages = [], initialReferringUrl = null, clientReferrer = null, chatCreatedAt = null, adminLang = null, targetInteractionId = null, onSessionError = null, onChatIdUpdate = null }) => {
   const MAX_CONVERSATION_TURNS = 3;
@@ -1185,6 +1157,7 @@ const ChatAppContainer = ({ lang = 'en', chatId, readOnly = false, initialMessag
         thankYouMessageId={thankYouMessageId}
         onThankYouDismissed={handleThankYouDismissed}
         reappearedFeedback={reappearedFeedback}
+        announceToLiveRegion={announceToLiveRegion}
       />
       {/* Panels are rendered inline after each AI message in ChatInterface when in readOnly mode. */}
       <div
