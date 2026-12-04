@@ -11,7 +11,7 @@
 // imported and called for real: most wrap withProtection at call time, so
 // calling them is the only way to see the gate.
 
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
@@ -19,6 +19,11 @@ import { fileURLToPath, pathToFileURL } from 'url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SERVER_DIR = path.resolve(__dirname, '..');
 const SERVER_SOURCE = fs.readFileSync(path.join(SERVER_DIR, 'server.js'), 'utf8');
+
+// GCNotifyService builds its client when imported and throws without a key.
+// Always a placeholder, so an ungated handler can't send with a real one.
+vi.stubEnv('GC_NOTIFY_API_KEY', 'test-placeholder-key');
+afterAll(() => vi.unstubAllEnvs());
 
 // Routes a signed-out caller is allowed to reach. Adding one is a security
 // decision: it needs a reason and a reviewer who agrees.
@@ -93,21 +98,27 @@ function makeSignedOutReq(method, routePath) {
 // the real handler against a mock request, which means it isn't gated).
 function callHandler(handler, req, timeoutMs = 2000) {
   return new Promise((resolve) => {
+    let timer;
+    // The timer is cleared only once there is a result, so a handler that
+    // returns without responding still times out.
+    const done = (result) => {
+      clearTimeout(timer);
+      resolve(result);
+    };
     const res = {
       statusCode: 200,
       headersSent: false,
       status(code) { this.statusCode = code; return this; },
       setHeader() { return this; },
       set() { return this; },
-      json(body) { this.headersSent = true; resolve({ status: this.statusCode, body }); return this; },
-      send(body) { this.headersSent = true; resolve({ status: this.statusCode, body }); return this; },
-      end(body) { this.headersSent = true; resolve({ status: this.statusCode, body }); return this; },
+      json(body) { this.headersSent = true; done({ status: this.statusCode, body }); return this; },
+      send(body) { this.headersSent = true; done({ status: this.statusCode, body }); return this; },
+      end(body) { this.headersSent = true; done({ status: this.statusCode, body }); return this; },
     };
-    const timer = setTimeout(() => resolve({ timedOut: true }), timeoutMs);
+    timer = setTimeout(() => resolve({ timedOut: true }), timeoutMs);
     Promise.resolve()
       .then(() => handler(req, res))
-      .catch((error) => resolve({ threw: error?.message || String(error) }))
-      .finally(() => clearTimeout(timer));
+      .catch((error) => done({ threw: error?.message || String(error) }));
   });
 }
 
