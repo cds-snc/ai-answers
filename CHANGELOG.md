@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.218.2](https://github.com/cds-snc/ai-answers/compare/v1.218.1...v1.218.2) (2026-12-04)
+
+
+### Miscellaneous Chores
+
+* pin mongoose to 8.24.10 ([6b95b8c](https://github.com/cds-snc/ai-answers/commit/6b95b8cb2395fe4a006a91d449093bae9a266b57))
+
 ## [1.218.1](https://github.com/cds-snc/ai-answers/compare/v1.218.0...v1.218.1) (2026-12-04)
 
 
