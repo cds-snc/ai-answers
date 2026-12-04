@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.218.1](https://github.com/cds-snc/ai-answers/compare/v1.218.0...v1.218.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* enforce the Akamai origin lock on the production load balancer (AIA-003) ([cf2aa89](https://github.com/cds-snc/ai-answers/commit/cf2aa89b40262a7df21ee2ddb1b322ed00e4c078))
+* enforce the Akamai origin lock on the production load balancer (AIA-003) ([cae4619](https://github.com/cds-snc/ai-answers/commit/cae4619ed5bf37f5c85e72b6fa3af8a60f56a349))
+
 ## [1.218.0](https://github.com/cds-snc/ai-answers/compare/v1.217.0...v1.218.0) (2026-12-03)
 
 
