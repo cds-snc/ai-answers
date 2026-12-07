@@ -186,6 +186,59 @@ describe('database import of users exported without passwords', () => {
   });
 });
 
+describe('database import never writes sign-in secrets', () => {
+  // Exports leave these fields out; an import must not write them either.
+  const PLANTED = {
+    password: '$2b$10$plantedplantedplantedplantedplantedplantedplantedpla',
+    resetPasswordTokenHash: 'planted-reset-token-hash',
+    twoFACode: 'planted-twofa-code-hash',
+  };
+
+  async function importUser(doc) {
+    const line = JSON.stringify({ collection: 'user', doc });
+    return call('POST', {
+      body: { chunkIndex: 0, totalChunks: 1, fileName: 'crafted.jsonl', chunkPayload: line, collection: 'All' }
+    });
+  }
+
+  it('keeps the stored secrets of an existing user and still imports the other fields', async () => {
+    await dbConnect();
+    await makeUserWithSecrets();
+
+    const res = await importUser({ email: 'reviewer@canada.ca', institution: 'IRCC', ...PLANTED });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.payload.stats.failed).toBe(0);
+    const stored = await User.findOne({ email: 'reviewer@canada.ca' })
+      .select('+password +resetPasswordTokenHash +twoFACode');
+    expect(stored.institution).toBe('IRCC');
+    expect(await stored.comparePassword('original-password')).toBe(true);
+    expect(stored.password).not.toBe(PLANTED.password);
+    expect(stored.resetPasswordTokenHash).toBe('reset-token-hash');
+    expect(stored.twoFACode).toBe('twofa-code-hash');
+  });
+
+  it('creates a new user without any of the secrets', async () => {
+    await dbConnect();
+
+    const res = await importUser({ email: 'new-user@canada.ca', ...PLANTED });
+
+    expect(res.statusCode).toBe(200);
+    const stored = await User.findOne({ email: 'new-user@canada.ca' })
+      .select('+password +resetPasswordTokenHash +twoFACode').lean();
+    expect(stored).toBeTruthy();
+    // Unset or the schema default (null), never the planted value.
+    for (const field of USER_SECRETS) expect(stored[field] ?? null).toBeNull();
+  });
+
+  it('strips every select: false field, not just a fixed list', async () => {
+    // The list comes from the schema, so a secret added later is covered too.
+    const schemaSecrets = Object.keys(User.schema.paths)
+      .filter((field) => User.schema.paths[field].options.select === false);
+    expect(schemaSecrets.sort()).toEqual([...USER_SECRETS].sort());
+  });
+});
+
 describe('database import of trusted devices', () => {
   it('skips rows from older export files that still have them', async () => {
     await dbConnect();

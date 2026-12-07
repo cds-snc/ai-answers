@@ -481,6 +481,13 @@ async function databaseManagementHandler(req, res) {
   }
 }
 
+// Fields a model marks select: false. Read from the schema, so a secret
+// field added later is left out of imports too.
+function secretFields(model) {
+  const paths = model?.schema?.paths || {};
+  return Object.keys(paths).filter((field) => paths[field].options?.select === false);
+}
+
 async function processLines(lines, collections, stats, collectionFilter = () => true) {
   // Group operations by collection for bulk processing
   const operationsByCollection = {};
@@ -521,6 +528,12 @@ async function processLines(lines, collections, stats, collectionFilter = () => 
       if (!collections[collectionName]) {
         stats.failed++;
         continue;
+      }
+
+      // Imports never write secret (select: false) fields. Exports leave
+      // them out, so a normal restore keeps the stored values.
+      for (const field of secretFields(collections[collectionName])) {
+        delete doc[field];
       }
 
       // Ensure createdAt and updatedAt are Date objects if they exist as strings
