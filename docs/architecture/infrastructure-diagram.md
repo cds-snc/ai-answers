@@ -100,6 +100,9 @@ request it forwards, and the load balancer only accepts requests that carry it
 
 The lock is off until both inputs are set. Only production passes a secret.
 
+**Current state:** on in production since v1.218.1 (December 4, 2026). A direct request to the
+load balancer's DNS name gets a 403.
+
 | Input | Set in | Effect |
 |---|---|---|
 | `origin_verify_secret` | GitHub secret `PROD_ORIGIN_VERIFY_SECRET`, passed as `TF_VAR_origin_verify_secret` by the production Terraform workflows | Adds `GET /__origin-check`, answered with a 200 by the load balancer itself when the header is present. Nothing else changes. |
