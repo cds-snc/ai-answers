@@ -188,8 +188,10 @@ Akamai domain-ownership DNS records), so the first step is to verify it:
   `/api/db/*`), or only the page URLs? The sign-in and sign-up pages are served by the same
   public site as the chat. Blocking `/en/admin` while leaving `/api/auth/auth-login` open
   protects nothing.
-- Is the load balancer reachable **directly**, bypassing Akamai? Check that its security group
-  and listener accept traffic only from Akamai.
+- Is the load balancer reachable **directly**, bypassing Akamai? **Answered (December 2026): no.**
+  Since v1.218.1 the listener forwards only requests that carry Akamai's secret
+  `X-Origin-Verify` header and answers everything else with a 403 (see
+  [infrastructure-diagram.md](../architecture/infrastructure-diagram.md#origin-lock-akamai-to-load-balancer)).
 - Both language hosts (`ai-answers` and `reponses-ia`) need the same rule.
 - Fake accounts like `account@account.com` exist. Confirmed by the maintainer: they were created
   before the current restriction, so they show sign-up was open to the internet before the
