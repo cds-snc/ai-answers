@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import handler from '../db-database-management.js';
+import mongoose from 'mongoose';
+import handler, { secretFields, stripSecretFields } from '../db-database-management.js';
 import dbConnect from '../db-connect.js';
 import { User } from '../../../models/user.js';
 import { TrustedDevice } from '../../../models/trustedDevice.js';
@@ -231,11 +232,26 @@ describe('database import never writes sign-in secrets', () => {
     for (const field of USER_SECRETS) expect(stored[field] ?? null).toBeNull();
   });
 
-  it('strips every select: false field, not just a fixed list', async () => {
-    // The list comes from the schema, so a secret added later is covered too.
-    const schemaSecrets = Object.keys(User.schema.paths)
-      .filter((field) => User.schema.paths[field].options.select === false);
-    expect(schemaSecrets.sort()).toEqual([...USER_SECRETS].sort());
+  it('reads the secret fields from the schema, not a fixed list', () => {
+    const schema = new mongoose.Schema({
+      name: String,
+      apiKey: { type: String, select: false },
+      vault: { pin: { type: String, select: false }, label: String },
+    });
+    const model = { schema };
+
+    expect(secretFields(model).sort()).toEqual(['apiKey', 'vault.pin']);
+    expect(secretFields({ schema: User.schema }).sort()).toEqual([...USER_SECRETS].sort());
+  });
+
+  it('removes nested secret fields in either form', () => {
+    const model = { schema: new mongoose.Schema({ vault: { pin: { type: String, select: false }, label: String } }) };
+
+    expect(stripSecretFields({ vault: { pin: '1234', label: 'kept' } }, model))
+      .toEqual({ vault: { label: 'kept' } });
+    expect(stripSecretFields({ 'vault.pin': '1234', 'vault.label': 'kept' }, model))
+      .toEqual({ 'vault.label': 'kept' });
+    expect(stripSecretFields({ vault: 'not an object' }, model)).toEqual({ vault: 'not an object' });
   });
 });
 
