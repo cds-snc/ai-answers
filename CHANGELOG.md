@@ -1,5 +1,25 @@
 # Changelog
 
+## [1.218.2](https://github.com/cds-snc/ai-answers/compare/v1.218.1...v1.218.2) (2026-12-07)
+
+
+### Bug Fixes
+
+* never import sign-in secrets into the database (AIA-009) ([10a36bf](https://github.com/cds-snc/ai-answers/commit/10a36bf6105fdf09a1ef16268121285b3bdd2cab))
+* never import sign-in secrets into the database (AIA-009) ([2af4805](https://github.com/cds-snc/ai-answers/commit/2af4805fd9a94577a5ce871ceea5dcdb8bc5576c))
+* strip nested secret fields on import and test the schema lookup ([ea21a6e](https://github.com/cds-snc/ai-answers/commit/ea21a6eaff793297bd3cb9109462646eb0d8a107))
+
+
+### Documentation
+
+* record that the production origin lock is on ([7f8e064](https://github.com/cds-snc/ai-answers/commit/7f8e064d96df75702a8fcf7568eadbccdf95c166))
+* record that the production origin lock is on ([a715905](https://github.com/cds-snc/ai-answers/commit/a71590565ff8f56d7ac1a1c5e433e4d06e04e42e))
+
+
+### Miscellaneous Chores
+
+* pin mongoose to 8.24.10 ([6b95b8c](https://github.com/cds-snc/ai-answers/commit/6b95b8cb2395fe4a006a91d449093bae9a266b57))
+
 ## [1.218.1](https://github.com/cds-snc/ai-answers/compare/v1.218.0...v1.218.1) (2026-12-04)
 
 
