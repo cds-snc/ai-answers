@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.218.3](https://github.com/cds-snc/ai-answers/compare/v1.218.2...v1.218.3) (2026-12-09)
+
+
+### Bug Fixes
+
+* code review issues ([49820d6](https://github.com/cds-snc/ai-answers/commit/49820d67a868859f887a69cd72bbec930253ff37))
+* missed a setting ([e59f54a](https://github.com/cds-snc/ai-answers/commit/e59f54a58ecb6e47bba44a76535c0cd175023f11))
+* remove the huggingface optional cuda ([e6d984b](https://github.com/cds-snc/ai-answers/commit/e6d984b6e61433c2c4df6be0139878e70bbed2ec))
+* skip passing language switches to shorten report. ([4d5e502](https://github.com/cds-snc/ai-answers/commit/4d5e5021ed22a54ed8121a091acd27588abc34ba))
+
+
+### Miscellaneous Chores
+
+* bump the cross-spawn override to 7.1.1 ([ea3068a](https://github.com/cds-snc/ai-answers/commit/ea3068a6246b8160826bd3bb0070efcd478b4f54))
+* bump the cross-spawn override to 7.1.1 ([1a79b32](https://github.com/cds-snc/ai-answers/commit/1a79b32a814aede3f0b06ba28fb06349ccba7ca8))
+
 ## [1.218.2](https://github.com/cds-snc/ai-answers/compare/v1.218.1...v1.218.2) (2026-12-07)
 
 
