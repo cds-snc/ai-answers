@@ -427,10 +427,16 @@ async function testGoogleSearch() {
     }
 }
 
+// The health monitor's search check. Searches fail over between providers,
+// so search is only down when no configured provider works: one
+// provider failing while the other answers must not auto-disable the site.
+// A provider that isn't configured (no keys) is left out.
 async function testSearchProviders() {
     const results = await Promise.all([testGoogleSearch(), testCanadaCaSearch()]);
-    return results.find((result) => result.status === 'error')
-        || results.find((result) => result.status === 'connected')
+    const configured = results.filter((result) => result.status !== 'not_configured');
+    return configured.find((result) => result.status === 'connected')
+        || configured.find((result) => result.status === 'error')
+        || configured[0]
         || results[0];
 }
 

@@ -90,6 +90,19 @@ describe('GraphWorkflowHelper', () => {
             expect(context.searchCacheStatus).toBe('hit');
         });
 
+        it('records the provider that actually searched when the search failed over', async () => {
+            SearchContextService.search.mockResolvedValue({ results: 'some results', query: 'test query', provider: 'google' });
+            invokeContextAgent.mockResolvedValue({ message: '', model: 'gpt-4' });
+
+            const context = await helper.deriveContext({
+                selectedAI: 'openai', translationData: {}, lang: 'en', department: '',
+                referringUrl: '', searchProvider: 'canadaca', conversationHistory: [],
+                chatId: 'test-chat-id', userMessage: 'test question',
+            });
+
+            expect(context.searchProvider).toBe('google');
+        });
+
         it('should forward referringUrl to the context agent', async () => {
             SearchContextService.search.mockResolvedValue({
                 results: 'some results',

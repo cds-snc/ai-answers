@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SettingsService } from '../SettingsService.js';
-import { testAzureOpenAI, testCanadaCaSearch, testDocumentDB, testGoogleSearch } from '../ConnectivityService.js';
+import { testAzureOpenAI, testCanadaCaSearch, testDocumentDB, testGoogleSearch, testSearchProviders } from '../ConnectivityService.js';
+
+const { googleListMock } = vi.hoisted(() => ({ googleListMock: vi.fn() }));
+vi.mock('googleapis', () => ({
+  google: { customsearch: () => ({ cse: { list: googleListMock } }) },
+}));
 
 let originalCache = {};
 
@@ -153,5 +158,56 @@ describe('Canada.ca search connectivity probe', () => {
       status: 'error',
       configured: true,
     });
+  });
+});
+
+describe('health monitor search probe', () => {
+  const coveoOk = { ok: true, status: 200, text: async () => '{"results":[]}' };
+  const coveoDown = { ok: false, status: 503, statusText: 'Service Unavailable', text: async () => '' };
+
+  beforeEach(() => {
+    SettingsService.cache['connectivity.simulation.search'] = 'false';
+    vi.stubEnv('CANADA_CA_SEARCH_URI', 'https://search.test/api');
+    vi.stubEnv('CANADA_CA_SEARCH_API_KEY', 'test-api-key');
+    vi.stubEnv('GOOGLE_API_KEY', 'google-key');
+    vi.stubEnv('GOOGLE_SEARCH_ENGINE_ID', 'engine-id');
+    googleListMock.mockReset().mockResolvedValue({ data: { items: [] } });
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it('reports search connected while Canada.ca is down but Google works, so auto-disable does not fire', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(coveoDown));
+
+    const result = await testSearchProviders();
+
+    expect(result).toMatchObject({ service: 'Google search', status: 'connected' });
+  });
+
+  it('reports search connected while Google is down but Canada.ca works', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(coveoOk));
+    googleListMock.mockRejectedValue(new Error('403 forbidden'));
+
+    const result = await testSearchProviders();
+
+    expect(result).toMatchObject({ service: 'Canada.ca search', status: 'connected' });
+  });
+
+  it('reports an error when every configured provider is down', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(coveoDown));
+    googleListMock.mockRejectedValue(new Error('403 forbidden'));
+
+    expect((await testSearchProviders()).status).toBe('error');
+  });
+
+  it('leaves out a provider that is not configured (Google after January 1)', async () => {
+    vi.stubEnv('GOOGLE_API_KEY', '');
+    vi.stubEnv('GOOGLE_SEARCH_ENGINE_ID', '');
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(coveoDown));
+
+    expect(await testSearchProviders()).toMatchObject({ service: 'Canada.ca search', status: 'error' });
   });
 });

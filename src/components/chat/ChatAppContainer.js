@@ -759,6 +759,25 @@ const ChatAppContainer = ({ lang = 'en', chatId, readOnly = false, initialMessag
             // ignore logging errors
           }
 
+          // Every search provider failed (SearchContextService's
+          // SearchUnavailableError): the question is not answered without
+          // search results. Shown as a message, not the outage page, because
+          // a search outage can be brief and the next question may work.
+          if (error?.name === 'SearchUnavailableError') {
+            const outageMessageId = messageIdCounter.current++;
+            setMessages(prevMessages => [
+              ...prevMessages,
+              {
+                id: outageMessageId,
+                text: safeT('outage.message'),
+                sender: 'system',
+                error: true,
+              }
+            ]);
+            setIsLoading(false);
+            return;
+          }
+
           // Handle session availability errors (503)
           if (error.message?.includes('status=503')) {
             if (typeof onSessionError === 'function') {
