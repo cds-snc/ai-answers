@@ -26,7 +26,6 @@
       "question": "How was this answer?",
       "useful": "Good",
       "notUseful": "Needs improvement",
-      "or": "or",
       "viewSource": "Review the English source text",
       "thankYou": "Thank you for your feedback!",
       "error": "Error submitting feedback, contact admin.",
@@ -82,6 +81,14 @@
       "serviceUnavailable": "AI Answers is unavailable until tomorrow due to reaching daily usage limits. Please check back then."
     },
     "chat": {
+      "copyConversation": {
+        "button": "Copy chat",
+        "buttonCopied": "Copied",
+        "copied": "Chat copied.",
+        "error": "Unable to copy the chat. Try again.",
+        "questionLabel": "Question",
+        "answerLabel": "Answer"
+      },
       "chatId": "Chat ID",
       "scenarioOverride": {
         "banner": "Testing {department} scenario",
