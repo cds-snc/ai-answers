@@ -81,6 +81,10 @@ const FIELD_VALIDATORS = {
   'session.anonymousChatRunBudgetWindowMinutes': (value) => (
     isPositiveWholeNumber(value) ? null : { i18nKey: 'settings.validation.positiveWholeNumber' }
   ),
+  // Daily Canada.ca (Coveo) request cap, services/CoveoQuotaService.js.
+  'search.canadaca.dailyLimit': (value) => (
+    isPositiveWholeNumber(value) ? null : { i18nKey: 'settings.validation.positiveWholeNumber' }
+  ),
   'searchContext.cache.durationHours': (value) => {
     const hours = Number(value);
     return Number.isInteger(hours) && hours >= 1 && hours <= 24
@@ -147,6 +151,8 @@ const SETTING_DEFAULTS = {
   'workflow.default': DEFAULT_WORKFLOW,
   'model.default': 'openai-gpt51',
   'search.default': DEFAULT_SEARCH_PROVIDER,
+  // Same value as DEFAULT_COVEO_DAILY_LIMIT in services/CoveoQuotaService.js.
+  'search.canadaca.dailyLimit': '10000',
   'searchContext.cache.enabled': 'false',
   'searchContext.cache.durationHours': '12',
   'chat.transport': 'sse',
