@@ -26,8 +26,12 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
 
+      # onnxruntime-node (via @huggingface/transformers) downloads optional CUDA
+      # binaries on Linux x64 during install. Same skip as the Dockerfiles.
       - name: Install dependencies
         run: npm ci
+        env:
+          ONNXRUNTIME_NODE_INSTALL_CUDA: skip
 
       - name: Run the API route protection test
         run: npx vitest run server/__tests__/apiRouteProtection.test.js
