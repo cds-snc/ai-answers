@@ -20,9 +20,24 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SERVER_DIR = path.resolve(__dirname, '..');
 const SERVER_SOURCE = fs.readFileSync(path.join(SERVER_DIR, 'server.js'), 'utf8');
 
-// GCNotifyService builds its client when imported and throws without a key.
-// Always a placeholder, so an ungated handler can't send with a real one.
-vi.stubEnv('GC_NOTIFY_API_KEY', 'test-placeholder-key');
+// An ungated handler runs for real here, which is the case this test exists to
+// catch. Keep it away from real services: several imported modules load .env,
+// and the timeout settles the probe but doesn't stop the handler.
+// - The database can't be reached: dbConnect throws, so the probe fails loudly.
+// - Outbound keys are placeholders. Set before the handler imports, so dotenv
+//   (which never overrides a set variable) can't load the real ones.
+//   GCNotifyService also throws on import without a key.
+vi.mock('../../api/db/db-connect.js', () => ({
+  default: async () => { throw new Error('apiRouteProtection.test: handler reached the database'); },
+}));
+for (const key of [
+  'GC_NOTIFY_API_KEY', 'OPENAI_API_KEY', 'AZURE_OPENAI_API_KEY', 'AZURE_OPENAI_ENDPOINT',
+  'ANTHROPIC_API_KEY', 'GOOGLE_API_KEY', 'GOOGLE_SEARCH_ENGINE_ID',
+]) {
+  vi.stubEnv(key, 'test-placeholder-key');
+}
+vi.stubEnv('MONGODB_URI', 'mongodb://127.0.0.1:1/apiRouteProtection-test');
+vi.stubEnv('DOCDB_URI', '');
 afterAll(() => vi.unstubAllEnvs());
 
 // Routes a signed-out caller is allowed to reach. Adding one is a security
@@ -56,6 +71,32 @@ function parseHandlerImports(source) {
     imports.set(m[1], path.resolve(SERVER_DIR, m[2]));
   }
   return imports;
+}
+
+// Removes // and /* */ comments so a path mentioned in a comment isn't counted.
+// Naive about // inside strings, which is fine for server.js's route section.
+function stripComments(source) {
+  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+}
+
+// A route whose path isn't a plain quoted string (a regex, a variable, a
+// template literal) can't be read or probed, so it must not exist.
+// app.use is checked only for regex and template paths: its first argument is
+// usually middleware, which can't be told apart from a path variable.
+// NON_STRING_PATH_ALLOWED lists reviewed lines that don't serve /api.
+const NON_STRING_PATH_ALLOWED = [
+  'app.get(/.*/, (req, res, next) => {', // SPA fallback; calls next() for /api paths
+];
+function findNonStringPaths(source) {
+  const found = [];
+  for (const line of source.split('\n')) {
+    const m = line.match(/^\s*app\.(get|post|put|patch|delete|all|use|route)\(\s*(.)/);
+    if (!m || m[2] === "'" || m[2] === '"') continue;
+    if (m[1] === 'use' && m[2] !== '/' && m[2] !== '`') continue;
+    if (NON_STRING_PATH_ALLOWED.includes(line.trim())) continue;
+    found.push(line.trim());
+  }
+  return found;
 }
 
 // app.get('/api/...', fooHandler);
@@ -134,12 +175,20 @@ describe('/api route protection coverage', () => {
     // test parsed. Catches registrations split across lines, app.use('/api/x', h),
     // app.route('/api/x'), and anything else the line parser would skip silently.
     // (Mount-wide middleware uses '/api' with no trailing slash, so isn't counted.)
-    const apiPathStrings = SERVER_SOURCE.match(/['"`]\/api\//g) || [];
+    const apiPathStrings = stripComments(SERVER_SOURCE).match(/['"`]\/api\//g) || [];
     expect(
       apiPathStrings.length,
       'server.js mentions more /api/ paths than this test parsed as registrations. '
         + 'Keep each route as one line: app.<method>(\'/api/...\', importedHandler);',
     ).toBe(registrations.length);
+  });
+
+  it('has no route registered with a regex, variable or template path', () => {
+    expect(
+      findNonStringPaths(stripComments(SERVER_SOURCE)),
+      'This test can only read quoted paths. Use app.<method>(\'/api/...\', importedHandler); '
+        + 'or, for a route that never serves /api, add the line to NON_STRING_PATH_ALLOWED with a reason.',
+    ).toEqual([]);
   });
 
   it('maps every registration to a handler imported from ../api', () => {
@@ -202,9 +251,31 @@ describe('/api route protection coverage', () => {
         // handler refusing POST, a GET handler refusing HEAD): the handler stopped
         // before doing any work. For the registered method itself, a 405 means
         // the gate was never exercised, so it fails.
+        // An app.all route ('ALL') has no single registered method, so any 405
+        // passes here; the test below makes sure at least one method reaches the gate.
         if (result.status === 405 && probe.probeMethod !== probe.method) return;
         expect(result.status, failure).toBe(401);
         expect(result.body, failure).toEqual({ message: 'Authentication required' });
+      },
+    );
+
+    // Without this, an app.all handler that answers 405 to everything would
+    // pass every probe without its gate ever being exercised.
+    const allRoutes = registrations.filter(
+      (r) => r.method === 'ALL' && !PUBLIC_API_ROUTES[routeKey(r.method, r.path)],
+    );
+    it.each(allRoutes.map((r) => [r.path, r]))(
+      '%s (app.all) answers 401 to at least one method',
+      async (_label, route) => {
+        const handler = modules.get(handlerImports.get(route.handlerName));
+        const results = {};
+        for (const method of PROBE_METHODS.ALL) {
+          results[method] = await callHandler(handler, makeSignedOutReq(method, route.path));
+        }
+        const gated = Object.values(results).some(
+          (r) => r.status === 401 && r.body?.message === 'Authentication required',
+        );
+        expect(gated, `${route.path} answered no method with 401. Got ${JSON.stringify(results)}`).toBe(true);
       },
     );
   });
