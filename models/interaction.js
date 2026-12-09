@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { ASSIGN_NOTE_MAX_LENGTH } from '../src/constants/chatAssign.js';
+import { ExpertFeedbackRevision } from './expertFeedbackRevision.js';
 
 const InteractionSchema = new mongoose.Schema({
   interactionId: {
@@ -8,6 +9,9 @@ const InteractionSchema = new mongoose.Schema({
     default: ''
   },
   referringUrl: { type: String, required: false, default: '' },
+  // Site's domain only (never the URL) of a non-GC referrer dropped for a signed-out
+  // visitor (AIA-006, api/util/referring-url.js). Counted on the partner dashboard.
+  rejectedReferrerHost: { type: String, required: false, default: '' },
   responseTime: {
     type: String,
     required: false,
@@ -105,6 +109,7 @@ InteractionSchema.pre('deleteMany', async function () {
     Answer.deleteMany({ _id: { $in: answerIds } }),
     Question.deleteMany({ _id: { $in: questionIds } }),
     ExpertFeedback.deleteMany({ _id: { $in: expertFeedbackIds } }),
+    ExpertFeedbackRevision.deleteMany({ interactionId: { $in: interactions.map(i => i._id) } }),
     PublicFeedback.deleteMany({ _id: { $in: publicFeedbackIds } }),
     Context.deleteMany({ _id: { $in: contextIds } })
   ]);

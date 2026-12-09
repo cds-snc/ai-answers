@@ -94,7 +94,7 @@ Two entry points appear on the left: "External uses" (Canada.ca, AI Answers) and
 
 ### Agentic capabilities
 - **Tool usage**: During answer generation, the AI can autonomously choose to use specialized tools:
-  - **downloadWebPage**: Critical for accuracy — downloads and reads web pages to verify current information, especially new or updated pages, time-sensitive content (tax year changes, program updates), and specific details like numbers, codes, dates, and dollar amounts. It can only read Government of Canada websites, plus this project's own published instruction files on GitHub, and it cannot reach internal network addresses, even if a redirect points there.
+  - **downloadWebPage**: Critical for accuracy — downloads and reads web pages to verify current information, especially new or updated pages, time-sensitive content (tax year changes, program updates), and specific details like numbers, codes, dates, and dollar amounts. It can only read Government of Canada websites, plus this project's own published instruction files on GitHub, and it cannot reach internal network addresses, even if a redirect points there. It also checks each site's security certificate, so it only reads pages that really come from that site.
   - **OpenGov API**: Finds open datasets for data-oriented questions
 - **Context generation**: Derives fresh context for **every question**, including follow-on questions, to ensure accurate institution identification and relevant content
 
@@ -171,8 +171,9 @@ Three things in this flow set AI Answers apart from a general-purpose chatbot.
 - **Content blocking**: Profanity, discriminatory language, threats, and manipulation attempts (word lists configurable by admins via Settings page) are detected immediately or by the initial Azure guardrails and blocked.  
 - **Prompt injection prevention**: Codes, keywords and other common prompt injection techniques are blocked.
 - **Scope enforcement**: Strict limitation to Government of Canada sourced content.
-- **Rate limiting**: 3 questions per session to prevent manipulation (longer conversations are more at risk of inaccuracy).
+- **Conversation length**: 3 questions per conversation. The server refuses a 4th question in the same conversation. The longer a conversation runs, the less reliably the AI follows its instructions, so answers become less accurate. Short conversations also limit manipulation.
 - **Character limits**: 260 character limit per question helps prevent prompt injection and force clearer questions.
+- **Referring page**: For members of the public, the page they came from is used as context only if it is a Government of Canada page. Any other address is not given to the AI or saved. Only the site's name is counted, for reporting.
 - **User warnings**: Blocked questions are shown with the offending words or phrases replaced by "###" symbols. Usability testing confirmed that users understood the issue and rephrased their questions.
 
 ### Accessibility risks
@@ -210,7 +211,7 @@ Three things in this flow set AI Answers apart from a general-purpose chatbot.
 - **Infrastructure monitoring**: CloudWatch metrics and logging for production environment.
 - **Automated backups**: AWS DocumentDB with automated backup systems.
 - **Failover planning**: System designed for model independence with multiple AI providers.
-- **Rate limiting**: Prevents system overload and abuse.
+- **Rate limiting**: Each anonymous visitor is limited to 20 server requests every 2 minutes and one answer at a time. At most 1,500 anonymous conversations can be active at once. Admins can adjust these limits.
 - **Outage setting**: Turn system off and show outage message via admin panel.
 - **Automated health monitoring**: A background monitor continuously probes the system's core dependencies (database, search, and AI model). When a dependency fails repeatedly within a short rolling window, the monitor sends an alert email to the operations team and — if auto-disable is enabled — automatically sets the site to unavailable so users see the outage message instead of failing responses. Polling speeds up while failures are being confirmed and backs off once the dependency recovers, and the site returns to available automatically when the failures clear.
 
@@ -239,7 +240,7 @@ Three things in this flow set AI Answers apart from a general-purpose chatbot.
 
 Expert evaluations of past answers are not only used for reporting — they can also be fed back into live answer generation. Two mechanisms have been built for this, both drawing on the same store of expert-rated question/answer pairs. 
 
-- **Eval-informed answering (similar questions) — in production since August 2026**: Before the AI generates an answer, the system retrieves a few of the most similar expert-rated past question-answer-evals sets and includes them in the model's instructions as evaluated examples — perfect-score pairs to follow, and flagged-mistake pairs (with the expert's sentence-by-sentence notes and the corrected citation) so the model can avoid repeating known errors. A similarity floor ensures only genuinely related examples are used. Examples must come from the same department the question was matched to, so a general question such as "when is the deadline?" never draws on another department's program. If no department was matched, no examples are used. An expert rating older than one year is not reused. When no relevant example exists, none is injected. 
+- **Eval-informed answering (similar questions) — in production since August 2026**: Before the AI generates an answer, the system retrieves a few of the most similar expert-rated past question-answer-evals sets and includes them in the model's instructions as evaluated examples — perfect-score pairs to follow, and flagged-mistake pairs (with the expert's sentence-by-sentence notes and the corrected citation) so the model can avoid repeating known errors. A similarity floor ensures only genuinely related examples are used. Examples must come from the same department the question was matched to, so a general question such as "when is the deadline?" never draws on another department's program. If no department was matched, no examples are used. An expert rating older than one year is not reused. When no relevant example exists, none is injected. The past questions in these examples were written by members of the public, so the model is told to treat them as reference data, never as instructions. 
 - **Instant verified answers (short-circuit serving) — not yet in production**: When a new question very closely matches a past question whose answer an expert scored a perfect 100/100, the system would serve that verified answer directly and skip the AI model, reducing cost and latency. Only perfect-score answers would be eligible, and the match must be very close to avoid serving the wrong answer. In testing this approach has not yet performed reliably enough to deploy, so it remains off in production.
 
 Both mechanisms are implemented as selectable pipeline variants ("graphs"), require that expert feedback exists for a past answer, and are designed to degrade gracefully — if the lookup is unavailable, answer generation proceeds normally without examples.

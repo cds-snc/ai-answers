@@ -48,6 +48,9 @@ The role lives in three places that must agree when you add a page or endpoint:
 - **Inactive accounts** are blocked at login (`config/passport.js` local strategy) and on every
   request (`deserializeUser` returns no user if `active` is false), so deactivating an admin
   action takes effect on the user's next request, not at session expiry.
+- **Role changes** also take effect on the next request: `deserializeUser` builds `req.user`
+  from the database, not from the session copy saved at sign-in (AIA-015). Don't change it
+  back to returning the session object.
 - **User management** (`api/user/user-users.js` → `services/UserService.js`): admins list,
   activate/deactivate, change role, set institution/group, delete. Admin-only.
 - **Institution and group** (`institution`, `group` on the user): drive the dashboard
@@ -56,7 +59,8 @@ The role lives in three places that must agree when you add a page or endpoint:
   once on the Account page (`api/user/user-me.js` then locks it); admins can change it any time.
   Not collected at signup.
 - Passwords are bcrypt-hashed in a `pre('save')` hook. The session stores only
-  `{ userId, email, role }`.
+  `{ userId, email, role }`. After sign-in, `req.user`'s role and email come from the
+  database; the session copy only says who is signed in.
 
 ## Login and two-factor authentication
 
@@ -154,8 +158,33 @@ both have sessions; signed-in users get `session.authenticatedTTLMinutes` (falls
 would otherwise keep the anonymous length. Admins can view/manage sessions on the Sessions page
 (`session.managementEnabled`).
 
-Rate limiting (`middleware/rate-limiter.js`) is applied to all `/api` routes, with a larger
-bucket for signed-in users (default 300) than public (default 60).
+Rate limiting (`middleware/rate-limiter.js`) is applied to all `/api` routes (only
+`/api/chat/chat-session-availability` is registered ahead of it). Every API call uses one point,
+not just questions. Signed-in users and anonymous visitors have separate limits. Anonymous
+visitors are keyed by `visitorId`, then session id, then IP. The `visitorId` is the client's
+fingerprint after HMAC with `FP_PEPPER` (`middleware/fingerprint-pepper.js`). Like
+`SESSION_SECRET`, it is required unless `NODE_ENV` is development or test, and the server
+refuses to start without it. After it changes, existing sessions keep their old hash. They log a
+"visitorId mismatch" warning on every chat request until the session expires. The requests
+still go through. The first deploy with `FP_PEPPER` set counts as a change, since before
+AIA-019 the server used the fallback `'dev-pepper'`: expect a burst of these warnings until
+existing sessions expire. It is not bot activity.
+
+The settings are named like a token bucket, but the limiter (`rate-limiter-flexible`) uses a
+**fixed window**: `points = capacity`, `duration = ceil(capacity / refill × 60)` seconds
+(`calculateDuration`). With capacity 20 and refill 10/min, that is 20 requests per 120-second
+window. All 20 come back at once when the window resets, not one every 6 seconds. A
+rejected request gets a 429 with a `Retry-After` header. The refill keys are named
+`*RefillPerSec` but hold **per-minute** values. `session.singleAnonymousChatRunEnabled`
+separately limits each anonymous visitor to one answer in progress at a time.
+
+Code defaults are 60/60 (anonymous) and 300/300 (signed in). The live values are whatever the
+Settings page shows. Signed-in limits are set high so batch runs aren't throttled.
+
+The only system-wide cap is `session.maxActiveSessions` (empty = unlimited): when that many
+anonymous sessions have a chat and were seen within the session TTL, new anonymous chats get a
+503 (`middleware/chat-session.js`). There is no global requests-per-minute limit; the Azure
+deployment quota is the effective ceiling.
 
 ## Settings
 

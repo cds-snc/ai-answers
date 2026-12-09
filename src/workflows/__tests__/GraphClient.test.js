@@ -1,4 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+// Test-only exception to the "src/ imports only from src/" rule: vitest runs
+// this file, the React build never bundles it. It checks the browser's payload
+// against the server's graph input allowlist.
+import { GRAPH_INPUT_FIELDS } from '../../../agents/graphs/graphInput.js';
 
 const mockFetch = vi.fn();
 const mockGetVisitorId = vi.fn();
@@ -97,6 +101,16 @@ describe('GraphClient', () => {
       },
     });
     expect(mockSendStatusUpdate).toHaveBeenCalled();
+
+    // The server passes the graph only GRAPH_INPUT_FIELDS
+    // (agents/graphs/graphInput.js) and silently drops anything else.
+    // historySignature and visitorId are read by the session middleware, not the graph.
+    const sentInput = JSON.parse(mockFetch.mock.calls[0][1].body).input;
+    const readBeforeGraph = ['historySignature', 'visitorId'];
+    for (const key of Object.keys(sentInput).filter((k) => !readBeforeGraph.includes(k))) {
+      expect(GRAPH_INPUT_FIELDS, `input field "${key}"`).toContain(key);
+    }
+
     expect(consoleDebugSpy).toHaveBeenCalledWith(
       '[chat-graph-run status]',
       expect.objectContaining({

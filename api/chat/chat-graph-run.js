@@ -3,16 +3,18 @@ import { withChatSession } from '../../middleware/chat-session.js';
 import { withOptionalUser } from '../../middleware/auth.js';
 import { getGraphApp } from '../../agents/graphs/registry.js';
 import { graphRequestContext } from '../../agents/graphs/requestContext.js';
+import { buildGraphInput } from '../../agents/graphs/graphInput.js';
 import { MODEL_VALUES, WORKFLOW_VALUES, DEFAULT_WORKFLOW } from '../../src/config/workflows.js';
 import { SEARCH_PROVIDER_VALUES, resolveSearchProvider } from '../../src/config/searchProviders.js';
 import BlockedQueryService from '../../services/BlockedQueryService.js';
 import ChatSessionService from '../../services/ChatSessionService.js';
 import ConversationIntegrityService from '../../services/ConversationIntegrityService.js';
-import { extractCompletedTurns } from '../util/conversation-turns.js';
+import { countCompletedTurns, extractCompletedTurns } from '../util/conversation-turns.js';
 import dbConnect from '../db/db-connect.js';
 import { normalizeObjectIdString } from '../util/db-query.js';
+import { DEFAULT_SERVICE_PROFILE_ID, getServiceProfile } from '../../config/service-profiles.js';
 import { findAccessibleBatch } from '../util/batch-access.js';
-import { normalizeReferringUrl } from '../util/referring-url.js';
+import { classifyReferringUrl } from '../util/referring-url.js';
 import ServerLoggingService from '../../services/ServerLoggingService.js';
 
 const REQUIRED_METHOD = 'POST';
@@ -171,9 +173,24 @@ async function handler(req, res) {
   // AIA-006: referringUrl is client-controlled and reaches LLM prompts, logs and the
   // DB without passing the redaction guardrail. Normalize it once, here, so every
   // downstream consumer sees only a validated http(s) URL (or '').
+  // Signed-out visitors may only send a Government of Canada page. Signed-in admins and
+  // partners keep any host: they test department matching against non-GC pages. For a
+  // dropped non-GC referrer only the site's domain is kept, for the partner dashboard's
+  // rejected-referrers count — never the URL, whose path can carry injected text or PII.
   const rawReferringUrl = input.referringUrl;
-  input.referringUrl = normalizeReferringUrl(rawReferringUrl);
-  if (!input.referringUrl && typeof rawReferringUrl === 'string' && rawReferringUrl.trim()) {
+  const gcOnly = !['admin', 'partner'].includes(req.user?.role);
+  const referrer = classifyReferringUrl(rawReferringUrl, { gcOnly });
+  input.referringUrl = referrer.url;
+  const rejectedReferrerHost = referrer.droppedReason === 'not_gc' ? referrer.host : '';
+  if (referrer.droppedReason === 'not_gc') {
+    // info, not warn: visitors from search engines and other non-GC sites are ordinary
+    // traffic, and the dashboard already counts them.
+    ServerLoggingService.info('Dropped non-GC referringUrl', req.chatId, {
+      reason: 'not_gc',
+      host: rejectedReferrerHost,
+      rawLength: rawReferringUrl.length,
+    }).catch(() => {});
+  } else if (referrer.droppedReason === 'invalid') {
     // Never log the raw value — it is unvalidated and may contain PII.
     ServerLoggingService.warn('Dropped invalid referringUrl', req.chatId, {
       rawLength: rawReferringUrl.length,
@@ -182,6 +199,19 @@ async function handler(req, res) {
   // Scenario overrides (GraphWorkflowHelper.applyScenarioOverride) belong to
   // the signed-in user - never trust a client-sent user ID.
   input.overrideUserId = req.user?.userId ?? null;
+  // The server picks the service profile; never trust a client-sent one.
+  // Every chat is `default` until another profile exists.
+  input.serviceProfileId = DEFAULT_SERVICE_PROFILE_ID;
+
+  // Turn cap. withChatSession has checked the history's signature, so a client
+  // can't pad or forge it: no request ever carries more than maxTurns - 1
+  // answered turns. This bounds the cost of each request, not the number of
+  // requests per chat. A client can resend an older signed history, or none,
+  // and keep asking. Nothing ties a signature to the chat's latest turn.
+  const { maxTurns } = getServiceProfile(input.serviceProfileId);
+  if (countCompletedTurns(input.conversationHistory) >= maxTurns) {
+    return res.status(409).json({ error: 'turn_limit_reached', message: 'Conversation turn limit reached' });
+  }
   const requestStartedAt = Date.now();
 
   // Server-side Workflow Resolution
@@ -322,7 +352,10 @@ async function handler(req, res) {
   };
 
   try {
-    const store = { headers: forwardedHeaders, user: req.user, onStatus: handlers.onStatus };
+    // rejectedReferrerHost rides on the request context rather than the graph input:
+    // graph state only keeps the keys its Annotation declares. It is written to the
+    // interaction by GraphWorkflowHelper.persistInteraction.
+    const store = { headers: forwardedHeaders, user: req.user, onStatus: handlers.onStatus, rejectedReferrerHost };
     // Only enable graph event streaming for authenticated users
     if (req.user) {
       store.graphEventWriter = (eventName, data) => {
@@ -335,7 +368,7 @@ async function handler(req, res) {
     }
 
     await graphRequestContext.run(store, async () => {
-      const stream = await appToRun.stream(input, { streamMode: 'updates' });
+      const stream = await appToRun.stream(buildGraphInput(input), { streamMode: 'updates' });
       // Drain the full stream — do NOT break after emitting the result.
       // The `result` is emitted by verifyNode, but persistNode runs after and
       // saves the Chat to MongoDB. Breaking early cancels the async iterator

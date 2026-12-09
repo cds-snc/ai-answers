@@ -1,13 +1,13 @@
 import bodyParser from 'body-parser';
 import cookieParser from 'cookie-parser';
 import fs from 'fs';
+import { corsMiddleware } from './corsPolicy.js';
 import { renderIndexHtml } from './renderIndexHtml.js';
 import { normalizePathname } from '../src/utils/normalizePathname.js';
 
 
 import similarChatsHandler from '../api/vector/vector-similar-chats.js';
 import express from 'express';
-import cors from 'cors';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { dirname } from 'path';
@@ -52,6 +52,7 @@ import feedbackGetExpertHandler from '../api/feedback/feedback-get-expert.js';
 import feedbackGetPublicHandler from '../api/feedback/feedback-get-public.js';
 import feedbackDeleteExpertHandler from '../api/feedback/feedback-delete-expert.js';
 import feedbackExpertNeverStaleHandler from '../api/feedback/feedback-expert-never-stale.js';
+import feedbackUpdateExpertHandler from '../api/feedback/feedback-update-expert.js';
 import dbLogHandler from '../api/db/db-log.js';
 import signupHandler from '../api/auth/auth-signup.js';
 import loginHandler from '../api/auth/auth-login.js';
@@ -141,6 +142,7 @@ import botFingerprintPresence from '../middleware/bot-fingerprint-presence.js';
 import passport from '../config/passport.js';
 import systemHealthMonitor from '../services/SystemHealthMonitor.js';
 import ConversationIntegrityService from '../services/ConversationIntegrityService.js';
+import { assertFingerprintPepperConfigured } from '../middleware/fingerprint-pepper.js';
 
 
 
@@ -151,6 +153,8 @@ dotenv.config({ path: path.resolve(__dirname, "../.env") });
 
 // Refuse to start without the conversation-integrity secret (AIA-019).
 ConversationIntegrityService.assertConfigured();
+// Same for the visitor-fingerprint pepper (AIA-019).
+assertFingerprintPepperConfigured();
 
 const app = express();
 
@@ -230,10 +234,8 @@ const isRegisteredApiRoute = (method, pathName) => {
   });
 };
 
-app.use(cors({
-  origin: true,
-  credentials: true
-}));
+// Credentialed CORS only for this app's own hosts. See corsPolicy.js (AIA-022).
+app.use(corsMiddleware);
 
 // Reject unknown API routes before body parsing, sessions, Passport, and API middleware.
 app.use('/api', (req, res, next) => {
@@ -360,6 +362,7 @@ app.post('/api/feedback/feedback-get-expert', feedbackGetExpertHandler);
 app.post('/api/feedback/feedback-get-public', feedbackGetPublicHandler);
 app.post('/api/feedback/feedback-delete-expert', feedbackDeleteExpertHandler);
 app.post('/api/feedback/feedback-expert-never-stale', feedbackExpertNeverStaleHandler);
+app.post('/api/feedback/feedback-update-expert', feedbackUpdateExpertHandler);
 app.get('/api/chat/chat-session-metrics', chatSessionMetricsHandler);
 app.get('/api/batch/batch-list', dbBatchListHandler);
 app.get('/api/batch/batch-list-filters', dbBatchListFiltersHandler);
@@ -393,7 +396,8 @@ app.get('/api/experimental/experimental-instant-answer-dataset', experimentalIns
 app.post('/api/experimental/experimental-instant-answer-dataset', experimentalInstantAnswerDatasetHandler);
 app.delete('/api/experimental/experimental-dataset-delete/:id', experimentalDatasetDeleteHandler);
 app.post('/api/experimental/experimental-dataset-process/:id', experimentalDatasetProcessHandler);
-app.get('/api/db/db-check', dbCheckhandler);
+// Registered for every method. db-check.js returns 405 for anything other than GET.
+app.all('/api/db/db-check', dbCheckhandler);
 // Registered for every method. db-log.js returns 405 for anything other than GET.
 app.all('/api/db/db-log', dbLogHandler);
 app.get('/api/db/db-chat-logs', dbChatLogsHandler);

@@ -156,7 +156,21 @@ it is held back.
 
 ### State Annotations
 
-The graph maintains state across all nodes with these key fields:
+All five graphs use one state definition, `GraphState` in `agents/graphs/graphState.js`.
+Add a new field there, not in a graph. LangGraph silently drops any input or node output
+key that isn't declared, so a field missing from a graph just disappears.
+`agents/graphs/__tests__/graphState.test.js` fails if a graph uses any other state. The
+`chat-graph-run`, `ExperimentalBatchService` and `GraphClient` tests fail if a field the
+server, the batch runner or the browser puts in the graph input has no channel.
+
+`chat-graph-run` passes the graph only the fields in `GRAPH_INPUT_FIELDS`
+(`agents/graphs/graphInput.js`), never the request body as it came in. Otherwise a client
+could set a field the graph computes itself, such as `answer`, `context` or
+`shortCircuitPayload`, and skip a step or supply its own answer. A new input field needs
+adding in both places: a channel in `graphState.js` and an entry in `GRAPH_INPUT_FIELDS`.
+The `GraphClient` test fails if the browser sends a field that isn't in the allowlist.
+
+The fields:
 
 ```javascript
 {
@@ -170,12 +184,17 @@ The graph maintains state across all nodes with these key fields:
   referringUrl: string,          // Page URL where question was asked. Normalized at entry
                                  //   by api/util/referring-url.js (http(s) only, query
                                  //   stripped, anchor kept only if section-like,
-                                 //   ≤500 chars) or '' (AIA-006)
+                                 //   ≤500 chars) or '' (AIA-006). For signed-out
+                                 //   visitors, also '' unless it is a GC page
+                                 //   (api/util/govHost.js); admins/partners keep any host
+  serviceProfileId: string,      // Service profile (config/service-profiles.js). Set by
+                                 //   the server, never the client; always 'default' today
   selectedAI: string,            // AI provider (openai, azure, anthropic)
   translationF: boolean,         // Translation function enabled
   searchProvider: string,        // Search provider (canadaCa, google)
   overrideUserId: string,        // Override user ID for special cases
-  redactedText: string,          // Text after PI redaction
+  redactedText: string,          // Question after it passed the redact node's blocking
+                                 //   checks: unchanged original text, NOT a PI-stripped copy
   translationData: object,       // Translation results
   context: object,               // Derived context (department, search results,
                                  //   similarQuestions block, qaMatches)
@@ -192,9 +211,9 @@ The graph maintains state across all nodes with these key fields:
 The `similarQuestions` node writes back into `context` rather than adding a state field —
 it returns `{ ...state.context, similarQuestions, qaMatches }`.
 
-Short-circuit graphs add two more fields: `shortCircuitPayload` (the reused answer, when a
-match is found) and `shortCircuitDebugPayload` (candidates and reason, for ChatViewer).
-`GenericWithQAGraph` declares neither.
+Two more fields are written only by the short-circuit graphs: `shortCircuitPayload` (the
+reused answer, when a match is found) and `shortCircuitDebugPayload` (candidates and
+reason, for ChatViewer). The other graphs have the channels but never set them.
 
 ---
 
@@ -241,6 +260,13 @@ match is found) and `shortCircuitDebugPayload` (candidates and reason, for ChatV
 **Status:** `moderatingQuestion`
 
 **Purpose:** Two-stage privacy protection - detect PI and block questions containing it
+
+**This node blocks; it never redacts and continues.** Any match in either stage blocks
+the whole question: it is not sent to an answering AI service and is not stored. The
+"redaction" in the names (`redactionService`, `RedactionError`, `redactedText`) is only
+the masked copy shown back to the user. PI becomes `XXX`; threats, manipulation and
+profanity become `###`. That way the user can see which part was rejected and rephrase.
+`ChatAppContainer.js` renders it from `RedactionError.redactedText`.
 
 #### Stage 1: Pattern-Based Blocking (No AI)
 - Profanity detection → block question
@@ -306,6 +332,45 @@ The same guardrail wrapper also maps translation-service blocks to `azureGuardra
 obfuscated `zxx` source language to `manipulation`, and unsupported `und` source
 language to `unsupportedLanguage`.
 
+The guardrail logs each hard block (`zxx`, `und`, unsupported Indigenous language) to
+the chat logs as metadata only: detected language, block type, original length and
+translated language. Its log never includes the text. These branches throw before the
+stage-2 PII check, so the text was never fully screened, and the system card promises
+blocked questions are never stored (AIA-018). The trade-off: the logs show which
+languages are blocked, but not enough to judge whether a block was a false positive.
+
+The same rule covers every log written before `postTranslateGuard` finishes, since any
+of those questions may still be blocked. Every graph builds its `redact` and `translate`
+nodes from the shared factories in `agents/graphs/nodes/questionNodes.js`, so the rule
+lives in one place and a new graph gets it without code of its own. The
+`node:redact output` and `node:translate input` events carry no question text, and the
+translation service's "coerced to no-op" log records languages only. Dropping the
+question text costs little for debugging: every stage-1 redaction blocks, so any
+question that gets past `redact` is unchanged, and it is saved with the interaction if
+it is answered.
+
+When the translation model rewrites a question in the same language (for example, it
+follows an instruction embedded in the question), the service discards the rewrite and
+passes the original on. The rewrite is deliberately never logged, not even after the
+guard passes: it is model output that no guardrail has checked, and it could turn
+spelled-out or obfuscated PII into a readable form. The cost is that there is no record
+of what the model produced when it followed an embedded instruction.
+
+Translation logs are filed under the real `chatId`, which
+`TranslationAgentService.translateQuestion` requires (there is no shared fallback
+bucket).
+`blockedQuestionLogs.security.test.js` runs every registered graph (from
+`listGraphs()`, through `getGraphApp()` as production does) through each block type
+after `redact`. It runs everything except the model call itself (agent orchestrator,
+translation and PII services, strategies), and fails if any log call contains the
+question text or is filed under a different chat. It also runs a question that passes
+every guardrail, stopped after `translate`: no log before `node:translate output` may
+contain the question, and `node:translate output` does — the question may appear only
+after the guard. A same-language rewrite never appears in any log, whether the
+question is blocked or passes. A guard test fails if a graph module in
+`agents/graphs/` is not registered, since an unregistered graph would escape these
+runs.
+
 ---
 
 ### 5. Context Derivation (`contextNode`)
@@ -335,6 +400,12 @@ verified answer is found
 - Identify relevant URLs
 - Parse the institution code / `abbrKey` (e.g., `EDSC-ESDC`, `CRA-ARC`)
 - The `abbrKey` is what loads that institution's scenarios into the answer prompt (step 7)
+- `parseContextMessage` keeps the department only if it is an `abbrKey` in
+  `departments_EN.js`/`departments_FR.js`, and the URL only if `isGovernmentUrl` accepts
+  it (the citation host check). Anything else becomes `''` and is logged as
+  `Context agent department rejected`. Both values go into the answer agent's system
+  prompt, and the prompts treat `<department-url>`'s domain as an approved source, so a
+  question that steers the context agent must not be able to set them.
 - Categorizing *what the question was about* is not done here — that is the program/action
   classification, which runs after the answer
   ([After the Answer](#after-the-answer-evaluation-and-the-feedback-loop))
@@ -430,6 +501,8 @@ check citations get) plus `raw.githubusercontent.com/cds-snc/ai-answers/main/…
 files (no encoded `/`, `\` or `.` in the path), on default ports. `api/util/fetchGuard.js` refuses connections whose DNS answer
 includes a private, loopback, link-local or reserved address (checked at connect time, so it
 covers DNS rebinding and every hop) and re-checks the allowlist on each redirect, https only.
+TLS certificates are verified, with one bundled intermediate that some GC servers omit. A
+certificate failure is logged as `TLS verification failed: <host> <code> <tool> <url>`.
 
 **Output Parsing:**
 - `<answer>` block: Main content (1-4 sentences)
@@ -507,6 +580,11 @@ variants this is SKIPPED on a match, because the `shortCircuit` node already per
    [After the Answer](#after-the-answer-evaluation-and-the-feedback-loop)
 
 **Metadata Tracked:**
+- Referring URL, and `rejectedReferrerHost`: the site's domain only (e.g. `example.com`) of a non-GC referrer dropped
+  for a signed-out visitor at the entry point (AIA-006). It is not graph state: it travels on
+  the `graphRequestContext` store and `GraphWorkflowHelper.persistInteraction` adds it, so every
+  graph saves it. Counted on the partner dashboard
+  ([plan](../plans/referring-url-host-allowlist.md))
 - Response time
 - Search provider used
 - AI model used
@@ -540,8 +618,8 @@ finishes) and emitted as a `result` SSE event with `chatId` merged in:
     citationUrl: string
   },
   context: {
-    department: string,
-    departmentUrl: string,
+    department: string,      // a listed abbrKey or '' — parseContextMessage drops anything else
+    departmentUrl: string,   // that department's EN/FR URL from the list, or ''
     searchResults: array,
     similarQuestions: string,   // injected eval block (GenericWithQAGraph)
     qaMatches: array            // matched past Q/A, for ChatViewer
@@ -714,6 +792,37 @@ Only after step 3 can the Q/A be returned by `matchQuestions` and reach the
 written here at evaluation time — which is why the 365-day recency filter measures the age
 of the *judgement*, not of the conversation.
 
+Editing an evaluation
+([`api/feedback/feedback-update-expert.js`](../../api/feedback/feedback-update-expert.js))
+updates the same `ExpertFeedback` document in place — its author or an admin in the AI Answers
+QA group can edit (the rule is
+[`api/util/expert-feedback-access.js`](../../api/util/expert-feedback-access.js), sent to the
+screen as `canEdit` by `feedback-get-expert`). `expertEmail`, `type` and `createdAt` are kept;
+the editor and time go in `lastEditedBy`/`lastEditedAt`. It re-runs step 2, then
+`VectorService.updateExpertFeedbackMetadata` updates the entries already registered in step 3
+rather than adding new ones. Auto-evals (`type: 'ai'`) can't be edited.
+
+The "never stale" toggle and deleting an evaluation go through the same
+`updateExpertFeedbackMetadata` (delete passes no feedback, which drops the interaction's
+entries), so the in-memory `IMVectorService` never keeps serving a changed or deleted
+evaluation. `DocDBVectorService` reads the `Embedding` metadata directly, so it's a no-op there.
+
+Creating and editing an evaluation accept only the form's rating options. The server works out
+`totalScore` and the `feedback` label itself
+([`api/util/expert-feedback-scoring.js`](../../api/util/expert-feedback-scoring.js)), ignoring any
+values in the request, and 100 is the only score labelled `positive`. Creating never replaces an
+existing evaluation: a second save returns 409 `EXPERT_FEEDBACK_ALREADY_EXISTS`.
+
+Each edit that changes something also saves the old values of the changed fields, with the editor,
+to [`models/expertFeedbackRevision.js`](../../models/expertFeedbackRevision.js), so it can be undone
+by hand. Nothing reads this collection to build answers or search data. It's kept if the evaluation
+is deleted and removed with its interaction.
+
+Edit and "never stale" sync through
+[`api/util/expert-feedback-sync.js`](../../api/util/expert-feedback-sync.js), which re-reads the
+evaluation first. This makes it unlikely, but not impossible, that an edit or delete landing at
+the same moment gets overwritten with older values.
+
 Older interactions are brought up to date by the backfill job
 ([`services/EmbeddingMetadataBackfillJobService.js`](../../services/EmbeddingMetadataBackfillJobService.js),
 `EmbeddingMetadataService.backfillBatch`), not by this endpoint.
@@ -773,6 +882,15 @@ Each node can:
 - The signature is created in one place, where a completed turn leaves the server
   (`api/chat/chat-graph-run.js`). A failed turn returns no `historySignature`. Details:
   [conversation integrity](../plans/conversation_integrity_plan.md).
+- **Turn cap.** A conversation allows `maxTurns` questions (`config/service-profiles.js`;
+  3 for `default`). The cap is there for accuracy: the more turns a conversation runs, the
+  less reliably the model follows the system prompt. On the last allowed turn,
+  `sendAnswerRequest` adds `<final-turn>true</final-turn>` to the answer request. After
+  the signature check, `chat-graph-run.js` refuses a request whose history already holds
+  `maxTurns` answered turns with 409 `turn_limit_reached`, before any AI call. The client
+  stops at its own `MAX_CONVERSATION_TURNS` first, so users never see the 409. This caps
+  the history in any one request, not the requests per chat: a client can resend an older
+  signed history or start a new chat.
 
 ---
 
@@ -865,7 +983,7 @@ filter is applied).
 
 **2. State not persisting between nodes**
 - Ensure node returns complete state object
-- Check state annotation definitions
+- Check the field is declared in `agents/graphs/graphState.js`: undeclared keys are dropped silently
 - Verify field names match
 
 **3. AI service timeouts**

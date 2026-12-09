@@ -104,10 +104,11 @@
     "remark-gfm": "^4.0.1",
     "similarity": "^1.2.1",
     "streamsaver": "^2.0.6",
+    "tldts": "^6.1.86",
     "turndown": "^7.2.1",
     "undici": "^7.30.2",
     "uuid": "^14.0.0",
-    "vitest": "^4.1.11",
+    "vitest": "^4.1.12",
     "web-vitals": "^2.1.4"
   },
   "scripts": {
@@ -142,18 +143,19 @@
   },
   "overrides": {
     "brace-expansion": "5.0.9",
+    "cross-spawn": "7.1.0",
     "sharp": "0.35.0",
     "postcss-svgo": {
       "svgo": "2.8.1"
     },
     "uuid": "$uuid",
-    "storybook": "8.6.17",
-    "@storybook/core": "8.6.17",
-    "@storybook/instrumenter": "8.6.17",
-    "@storybook/test": "8.6.17",
-    "@storybook/addon-a11y": "8.6.17",
-    "@storybook/addon-highlight": "8.6.17",
-    "@storybook/theming": "8.6.17",
+    "storybook": "8.6.19",
+    "@storybook/core": "8.6.19",
+    "@storybook/instrumenter": "8.6.19",
+    "@storybook/test": "8.6.19",
+    "@storybook/addon-a11y": "8.6.19",
+    "@storybook/addon-highlight": "8.6.19",
+    "@storybook/theming": "8.6.19",
     "js-yaml": "4.3.1"
   },
   "devDependencies": {
@@ -163,7 +165,7 @@
     "@tktco/node-actionlint": "^1.6.0",
     "@vitejs/plugin-react": "^5.0.0",
     "babel-preset-react-app": "^10.1.0",
-    "concurrently": "^9.2.4",
+    "concurrently": "^9.2.5",
     "cross-env": "^7.0.3",
     "dotenv-cli": "^7.4.4",
     "esbuild": "^0.28.1",

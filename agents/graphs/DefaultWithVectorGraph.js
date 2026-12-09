@@ -1,9 +1,11 @@
-import { StateGraph, START, END, Annotation } from '@langchain/langgraph';
+import { StateGraph, START, END } from '@langchain/langgraph';
+import { GraphState } from './graphState.js';
 import ServerLoggingService from '../../services/ServerLoggingService.js';
 import { logGraphEvent } from './GraphEventLogger.js';
-import { GraphWorkflowHelper, RedactionError, ShortQueryValidation } from './workflows/GraphWorkflowHelper.js';
+import { GraphWorkflowHelper, ShortQueryValidation } from './workflows/GraphWorkflowHelper.js';
 
 import { graphRequestContext } from './requestContext.js';
+import { createRedactNode, createTranslateNode } from './nodes/questionNodes.js';
 
 const WorkflowStatus = {
   MODERATING_QUESTION: 'moderatingQuestion',
@@ -15,31 +17,6 @@ const WorkflowStatus = {
 };
 
 const workflow = new GraphWorkflowHelper();
-
-const GraphState = Annotation.Root({
-  chatId: Annotation(),
-  userMessage: Annotation(),
-  userMessageId: Annotation(),
-  conversationHistory: Annotation(),
-  lang: Annotation(),
-  department: Annotation(),
-  referringUrl: Annotation(),
-  selectedAI: Annotation(),
-  translationF: Annotation(),
-  searchProvider: Annotation(),
-  overrideUserId: Annotation(),
-  startTime: Annotation(),
-  redactedText: Annotation(),
-  translationData: Annotation(),
-  cleanedHistory: Annotation(),
-  context: Annotation(),
-  usedExistingContext: Annotation(),
-  shortCircuitPayload: Annotation(), shortCircuitDebugPayload: Annotation(),
-  answer: Annotation(),
-  finalCitationUrl: Annotation(),
-  status: Annotation(),
-  result: Annotation(),
-});
 
 const graph = new StateGraph(GraphState);
 
@@ -86,45 +63,9 @@ graph.addNode('validate', async (state) => {
   }
 });
 
-graph.addNode('redact', async (state) => {
-  try {
-    // Emit input log for redact node
-    logGraphEvent('info', 'node:redact input', state.chatId, {
-      lang: state.lang,
-      selectedAI: state.selectedAI,
-    });
+graph.addNode('redact', createRedactNode(workflow));
 
-    const { redactedText } = await workflow.processRedaction(state.userMessage, state.lang, state.chatId, state.selectedAI);
-
-    const out = { redactedText };
-    // Emit output log for redact node
-    logGraphEvent('info', 'node:redact output', state.chatId, out);
-    return out;
-  } catch (error) {
-    if (error instanceof RedactionError) {
-      throw error;
-    }
-    throw error;
-  }
-});
-
-graph.addNode('translate', async (state) => {
-  // Emit input log for translate node
-  const translationContext = workflow.buildTranslationContext(state.conversationHistory);
-  logGraphEvent('info', 'node:translate input', state.chatId, {
-    redactedText: state.redactedText,
-    translationContext,
-    selectedAI: state.selectedAI,
-  });
-
-  const translationData = await workflow.translateQuestion(state.redactedText, "en", state.selectedAI, translationContext);
-  await workflow.postTranslateGuard(translationData, state.chatId, state.selectedAI);
-
-  const out = { translationData };
-  // Emit output log for translate node
-  logGraphEvent('info', 'node:translate output', state.chatId, out);
-  return out;
-});
+graph.addNode('translate', createTranslateNode(workflow));
 
 graph.addNode('contextNode', async (state) => {
   // Emit input log for context node
@@ -265,6 +206,7 @@ graph.addNode('answerNode', async (state) => {
     context: state.context,
     referringUrl: state.referringUrl,
     chatId: state.chatId,
+    serviceProfileId: state.serviceProfileId,
   });
 
   const out = { answer, status: WorkflowStatus.VERIFYING_CITATION };
@@ -391,10 +333,6 @@ graph.addEdge('persistNode', END);
 
 
 export const defaultWithVectorGraphApp = graph.compile();
-
-export async function runDefaultWithVectorGraph(input) {
-  return defaultWithVectorGraphApp.invoke(input);
-}
 
 
 

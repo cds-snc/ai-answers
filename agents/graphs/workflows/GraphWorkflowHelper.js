@@ -18,10 +18,12 @@ import { AnswerGenerationService } from '../../../services/AnswerGenerationServi
 import { SimilarAnswerService } from '../../../services/SimilarAnswerService.js';
 import { UrlValidationService } from '../../../services/UrlValidationService.js';
 import { InteractionPersistenceService } from '../../../services/InteractionPersistenceService.js';
+import { graphRequestContext } from '../requestContext.js';
 import { invokeContextAgent } from '../../../services/ContextAgentService.js';
 import ServiceCallMetricsService from '../../../services/ServiceCallMetricsService.js';
 import { exponentialBackoff } from '../../../api/util/backoff.js';
 import { referringUrlTag } from '../../../api/util/prompt-tags.js';
+import { getServiceProfile } from '../../../config/service-profiles.js';
 import { countCompletedTurns } from '../../../api/util/conversation-turns.js';
 
 export class GraphWorkflowHelper {
@@ -40,8 +42,8 @@ export class GraphWorkflowHelper {
     return result;
   }
 
-  async translateQuestion(text, lang, selectedAI, translationContext = []) {
-    return translateWithGuardrail(text, lang, selectedAI, translationContext);
+  async translateQuestion({ text, lang, selectedAI, translationContext = [], chatId }) {
+    return translateWithGuardrail({ text, lang, selectedAI, translationContext, chatId });
   }
 
   // Second-stage guardrail: re-run redaction word-lists + regex PII patterns on
@@ -58,7 +60,8 @@ export class GraphWorkflowHelper {
   //     mechanisms are in place. Logged separately so we can monitor false
   //     positives independently from the zxx case.
   // Both blocks are only as good as the translator's labeling — false positives
-  // will reject legit users, which is why we log every trigger for auditing.
+  // will reject legit users, which is why we log every trigger for auditing
+  // (language and block type only — never the text; AIA-018).
   async postTranslateGuard(translationData, chatId, selectedAI, originalLang) {
     return runPostTranslationGuardrail(translationData, chatId, selectedAI, originalLang);
   }
@@ -139,6 +142,7 @@ export class GraphWorkflowHelper {
 
     // Use the service to parse the context response
     const parsed = parseContextMessage({
+      chatId,
       message: contextResponse.message || '',
       searchResults: contextPayload.searchResults,
       searchProvider,
@@ -300,7 +304,9 @@ export class GraphWorkflowHelper {
     return null;
   }
 
-  async sendAnswerRequest({ selectedAI, conversationHistory, lang, context, referringUrl, chatId }) {
+  async sendAnswerRequest({ selectedAI, conversationHistory, lang, context, referringUrl, chatId, serviceProfileId }) {
+    const { maxTurns } = getServiceProfile(serviceProfileId);
+
     const normalizeOutputLang = (l) => {
       if (!l) return '';
       const m = String(l).toLowerCase();
@@ -315,7 +321,6 @@ export class GraphWorkflowHelper {
     let message = `${baseMessage}${header}`;
     message = `${message}${referringUrlTag(referringUrl)}`;
 
-    const maxTurns = 3;
     const currentTurn = countCompletedTurns(conversationHistory) + 1;
     if (currentTurn >= maxTurns) {
       message = `${message}\n<final-turn>true</final-turn>`;
@@ -388,10 +393,14 @@ export class GraphWorkflowHelper {
   }
 
   async persistInteraction(interactionData, user) {
+    // The site's domain of a non-GC referrer dropped for a signed-out visitor is set on the
+    // request context by api/chat/chat-graph-run.js, not on graph state, so every graph
+    // and both of its persist paths (full and short-circuit) save it from here.
+    const rejectedReferrerHost = graphRequestContext.getStore()?.rejectedReferrerHost || '';
     // Note: Graph must pass user object now
     await InteractionPersistenceService.persistInteraction(
       interactionData.chatId, // Assuming chatId is in interactionData or I need to pass it?
-      interactionData,
+      { ...interactionData, rejectedReferrerHost },
       user
     );
   }

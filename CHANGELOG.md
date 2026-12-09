@@ -1,5 +1,139 @@
 # Changelog
 
+## [1.216.0](https://github.com/cds-snc/ai-answers/compare/v1.215.1...v1.216.0) (2026-12-01)
+
+
+### Features
+
+* prevent display of not-gc url ([2392f63](https://github.com/cds-snc/ai-answers/commit/2392f63c687e368169d047727a279488f2048ce2))
+
+
+### Bug Fixes
+
+* minor ([5878231](https://github.com/cds-snc/ai-answers/commit/58782316119403ad40b35167ddaee41035d1849a))
+* pass only allowlisted input fields to the graph ([ef419d7](https://github.com/cds-snc/ai-answers/commit/ef419d749d4be4511cff531897404e7fc9d924da))
+* pass only allowlisted input fields to the graph ([a1707fc](https://github.com/cds-snc/ai-answers/commit/a1707fcb6956f6bccc965a5650b76ee1fb97d92f))
+
+
+### Documentation
+
+* document server turn cap and its accuracy rationale ([4ed7fb3](https://github.com/cds-snc/ai-answers/commit/4ed7fb373200fc05502bd7a6dca082018418fef7))
+* state what the server turn cap refuses in the system card ([321d0f3](https://github.com/cds-snc/ai-answers/commit/321d0f3f30697d5d8fccd74c152e99a7601074d5))
+* update agents.md ([b15f756](https://github.com/cds-snc/ai-answers/commit/b15f75644422716b5b9113cf479bf17b6efa8ed1))
+
+## [1.215.1](https://github.com/cds-snc/ai-answers/compare/v1.215.0...v1.215.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* fail closed when FP_PEPPER is unset (AIA-019) ([8181da5](https://github.com/cds-snc/ai-answers/commit/8181da556785e76c1a873274d749c6346fa2b524))
+
+## [1.215.0](https://github.com/cds-snc/ai-answers/compare/v1.214.4...v1.215.0) (2026-11-30)
+
+
+### Features
+
+* API for editing expert evaluations ([29c6a59](https://github.com/cds-snc/ai-answers/commit/29c6a59e1ee022751eed1471c000e01a8869dcb9))
+* edit expert evaluations from the review panel ([9b74633](https://github.com/cds-snc/ai-answers/commit/9b74633e19258db069780d9c19a12cf078419ff4))
+* referring url blocking ([3142681](https://github.com/cds-snc/ai-answers/commit/31426812c4cc4688ab09768d781e928257182207))
+
+
+### Bug Fixes
+
+* count only filled sentence slots when scoring; note delete recovery relies on backups ([647d548](https://github.com/cds-snc/ai-answers/commit/647d548da52da19d5eeddeb077b5a515007f6fb3))
+* provision FP_PEPPER in SSM, ECS and PR previews (AIA-019) ([ea9e68d](https://github.com/cds-snc/ai-answers/commit/ea9e68d3e90679795fcb82b4e9c74409a202daa5))
+* provision FP_PEPPER in SSM, ECS and PR previews (AIA-019) ([0b22c03](https://github.com/cds-snc/ai-answers/commit/0b22c03a085d2d568eac5b30e159b2321cf77bea))
+* skip blank sentence slots in the expert evaluation edit form ([291395b](https://github.com/cds-snc/ai-answers/commit/291395be07970e928fd431c1813e3b3ad0a3663c))
+* store only site domain for rejected referrers ([a294ccb](https://github.com/cds-snc/ai-answers/commit/a294ccb4a47cbf5b716abb1bdfb827442d3e6a1c))
+
+
+### Documentation
+
+* update re refs ([0bfbf7e](https://github.com/cds-snc/ai-answers/commit/0bfbf7eac18d99e6f19f14779acd227e0b0d4c6f))
+
+## [1.214.4](https://github.com/cds-snc/ai-answers/compare/v1.214.3...v1.214.4) (2026-11-26)
+
+
+### Bug Fixes
+
+* harden public feedback save races and inline save errors ([1eea5a2](https://github.com/cds-snc/ai-answers/commit/1eea5a2f6c5279b640fee0ead2641df80acb45cb))
+* link public feedback with a conditional update ([64cd558](https://github.com/cds-snc/ai-answers/commit/64cd558bbb9787656e85f45bc20a85d0c4d1dcb7))
+* record public feedback once, only for the chat session (AIA-023) ([73fb51b](https://github.com/cds-snc/ai-answers/commit/73fb51bf657367ef64bcc379669eb6f0c8a1d899))
+* retry public feedback save when chat is not stored yet ([7908a33](https://github.com/cds-snc/ai-answers/commit/7908a33e45b40a4135405413c8f0e9f99c8ec258))
+* store public feedback reason keys and recover dangling save pointers ([2ffa348](https://github.com/cds-snc/ai-answers/commit/2ffa348eb01719d14f6adbe063e6721c6c263c43))
+
+
+### Documentation
+
+* correct the batch-history and registry-name comments ([e315973](https://github.com/cds-snc/ai-answers/commit/e31597347bf36f5f1c5ad83688339fc4de9ae6de))
+
+
+### Code Refactoring
+
+* share the redact and translate nodes across all graphs (AIA-018) ([5a41ac5](https://github.com/cds-snc/ai-answers/commit/5a41ac54563a69154d3e7c3807e681d8ac53739f)), closes [#2056](https://github.com/cds-snc/ai-answers/issues/2056)
+* share the redact and translate nodes across all graphs (AIA… ([35a8334](https://github.com/cds-snc/ai-answers/commit/35a833467c17f416bdfcb1780876943f44b9c49c))
+
+## [1.214.3](https://github.com/cds-snc/ai-answers/compare/v1.214.2...v1.214.3) (2026-11-26)
+
+
+### Bug Fixes
+
+* AIA-015 take the user's role from the database on each request ([4e55281](https://github.com/cds-snc/ai-answers/commit/4e55281846cccfc4adece10820649167b0fd3112))
+* allowlist the context agent's department and URL before they rea… ([fc1f8e0](https://github.com/cds-snc/ai-answers/commit/fc1f8e089ae557d49440650ffc029f7de409f29c))
+* allowlist the context agent's department and URL before they reach the answer prompt ([e76cd15](https://github.com/cds-snc/ai-answers/commit/e76cd15809998977989c4245345274649f628ebc))
+* load department scenarios from a static allowlist (AIA-017) ([4b2511a](https://github.com/cds-snc/ai-answers/commit/4b2511adb10441bc148bf4abb309ce376f4e32c2))
+* load department scenarios from a static allowlist (AIA-017) ([2dd5250](https://github.com/cds-snc/ai-answers/commit/2dd52500837f173111f0580479484869c91e00cb))
+* take the user's role from the database on each request, not the sign-in session ([f66f56a](https://github.com/cds-snc/ai-answers/commit/f66f56a2a4ee58ceb27ca9b878d6f7f9895efd7a))
+
+## [1.214.2](https://github.com/cds-snc/ai-answers/compare/v1.214.1...v1.214.2) (2026-11-25)
+
+
+### Bug Fixes
+
+* AIA-021 prevent stored questions forging fields in eval-informed examples ([272f2d9](https://github.com/cds-snc/ai-answers/commit/272f2d9367d27bca8a4820d8756112fa920ed5ac))
+* answer availability OPTIONS despite Cookie header ([f62bfb7](https://github.com/cds-snc/ai-answers/commit/f62bfb7bb291487caded4f9198cfcbf5472d697f))
+* keep question text out of logs written before the post-translati… ([d17c51e](https://github.com/cds-snc/ai-answers/commit/d17c51e3fdd8af4e03e8d8596367f8678f479c4d))
+* keep question text out of logs written before the post-translation guardrail (AIA-018 follow-up) ([eb5b1b5](https://github.com/cds-snc/ai-answers/commit/eb5b1b5306dfa46e916060aaf1c1abb758f5ac6a))
+* log only metadata for language and encoding hard-blocks (AIA-018)) ([76d9931](https://github.com/cds-snc/ai-answers/commit/76d993152ee7285f8606721082d2a63be4f5f54d))
+* log only metadata for language and encoding hard-blocks (AIA-018)) ([2e07dce](https://github.com/cds-snc/ai-answers/commit/2e07dcefd96103521bcf333f69b8f0e09d2e92d7))
+* narrow the description ([ae61508](https://github.com/cds-snc/ai-answers/commit/ae615087bbc34eb8c0e008cbbb26c8ed9c13571c))
+* prevent raw pii in console ([6933b98](https://github.com/cds-snc/ai-answers/commit/6933b98da4ad256c581f4be714a4e148f893a82f))
+* prevent raw pii in console AIA-014 ([63d78fd](https://github.com/cds-snc/ai-answers/commit/63d78fd018849409e91601a69e7a6ee4232a3e7e))
+* replace it with [removed] instead of an empty string, so the pieces can’t join back up ([53cd617](https://github.com/cds-snc/ai-answers/commit/53cd617e5306eae4b1f8e40dd7fb080ee113f37f))
+* replace with removed ([53cd617](https://github.com/cds-snc/ai-answers/commit/53cd617e5306eae4b1f8e40dd7fb080ee113f37f))
+* require chatId in the translation service and harden AIA-018 log tests ([fa5a3a3](https://github.com/cds-snc/ai-answers/commit/fa5a3a3ad7cc9c4508b36bedcf0d857c7696ff9d))
+* restrict API CORS for credentialed requests (AIA-022) ([23c82c4](https://github.com/cds-snc/ai-answers/commit/23c82c4a961ac671b6c011910bbdb34be21965f1))
+* skip wildcard CORS on chat-session-availability when cookies are sent ([a2301e8](https://github.com/cds-snc/ai-answers/commit/a2301e848b9022831d2952a41782d938957c84a4))
+* vary every CORS response on Origin and accept availability HEAD ([9a036d9](https://github.com/cds-snc/ai-answers/commit/9a036d90eb33ad3299be5128343c2308fd90db8b))
+
+
+### Miscellaneous Chores
+
+* **deps:** bump the npm-security group across 1 directory with 2 updates ([aba5976](https://github.com/cds-snc/ai-answers/commit/aba59763ad4dd551154556ad9625b3751ffd6096))
+
+## [1.214.1](https://github.com/cds-snc/ai-answers/compare/v1.214.0...v1.214.1) (2026-11-24)
+
+
+### Bug Fixes
+
+* catch db-check auth errors instead of unhandled rejections ([3c4a88c](https://github.com/cds-snc/ai-answers/commit/3c4a88c050c7f02bf28bbf9af1ab158ef55c3e5c))
+* clarify rate-limit settings and document current limits ([0803d3e](https://github.com/cds-snc/ai-answers/commit/0803d3e814a469473f6627739444ea725f542952))
+* log TLS verification failures from the fetch tools ([255165b](https://github.com/cds-snc/ai-answers/commit/255165b592a26d19359902155335a102ace1b3ac))
+* neutralize formula-leading cells in CSV exports (AIA-020) ([4a4e9c0](https://github.com/cds-snc/ai-answers/commit/4a4e9c06144ab3691635f84cd4f6f5afaba3fbd0))
+* neutralize formula-leading text in CSV exports ([f2c4215](https://github.com/cds-snc/ai-answers/commit/f2c42157d85aafcc2a142d3f60bf9c0744566f06))
+* neutralize formula-like CSV cells that already start with an apostrophe ([7523db9](https://github.com/cds-snc/ai-answers/commit/7523db94f4400266055ab05dc842d400d7eece4f))
+* restrict db-check to admins and remove client startup probe ([e9d791a](https://github.com/cds-snc/ai-answers/commit/e9d791ac484163dc9e104932f261157513bc614a))
+* restrict db-check to admins and remove client startup probe (AIA-012) ([407684c](https://github.com/cds-snc/ai-answers/commit/407684cc7e2f3c71b6c78651063c9a2d35224483))
+* strip formula prefixes when CSV exports are imported again ([cea21d8](https://github.com/cds-snc/ai-answers/commit/cea21d89f7cfbf9a9af5723c0200e1713fd8c46b))
+* treat a leading line feed as a CSV formula ([cb36923](https://github.com/cds-snc/ai-answers/commit/cb36923e94517f6d147c74ad3c5628637179d9ca))
+* verify TLS certificates on model-chosen fetches ([f90c9e5](https://github.com/cds-snc/ai-answers/commit/f90c9e5ca7d826dbe7c592deefc9f89a0b5314a8))
+
+
+### Documentation
+
+* clarify rate-limit settings and document current limits ([f60ac49](https://github.com/cds-snc/ai-answers/commit/f60ac49514edcad2ff40431f6ebaaea22b328a07))
+* note certificate checks in system card; log more TLS error codes ([1f0d766](https://github.com/cds-snc/ai-answers/commit/1f0d766d5e384039926945f96c9e764a75b35853))
+
 ## [1.214.0](https://github.com/cds-snc/ai-answers/compare/v1.213.10...v1.214.0) (2026-11-23)
 
 

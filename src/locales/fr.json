@@ -36,6 +36,9 @@
       "send": "Envoyer la rétroaction",
       "question": "C'était utile ?",
       "selectionRequired": "Veuillez sélectionner une raison.",
+      "saveError": "Nous n'avons pas pu enregistrer votre rétroaction. Réessayez.",
+      "saveFailed": "Nous n'avons pas pu enregistrer votre rétroaction.",
+      "sessionEnded": "Nous n'avons pas pu enregistrer votre rétroaction. Votre session est terminée.",
       "requiredLabel": "obligatoire",
       "yes": {
         "title": "Dites-nous plus",
@@ -198,6 +201,7 @@
     "expertRating": {
       "title": "Évaluation de la réponse",
       "selectionRequired": "Veuillez sélectionner au moins une évaluation.",
+      "noChangesToSave": "Aucune modification à enregistrer. Veuillez modifier l'évaluation.",
       "explanationRequired": "Une explication est requise.",
       "explanationRequiredField": "Une explication est requise : {field}",
       "sentence1": "Phrase 1",
@@ -228,6 +232,7 @@
       },
       "submit": "Soumettre l'évaluation",
       "intro": "Évaluez les phrases de la réponse et/ou la citation",
+      "editingLabel": "Modification en cours",
       "answerNumberLabel": "Réponse {number}",
       "labelWithAnswer": "{label} : {answer}",
       "sourceView": {
@@ -958,6 +963,7 @@
       "chatNoLongerFound": "Ce clavardage est désormais introuvable.",
       "fetchFailed": "Échec du chargement des données. Veuillez réessayer.",
       "fetchError": "Échec du chargement des données : {error}",
+      "saving": "Enregistrement…",
       "evalInformedAnswers": "Réponses informées par les évaluations",
       "evalInformedFrom": "À partir du {date} seulement",
       "searchResultsAnnouncement": "{count} résultats trouvés.",
@@ -1496,14 +1502,15 @@
     "rateLimiting": {
       "title": "Limitation du débit",
       "saveLabel": "Enregistrer la limitation du débit",
+      "description": "Chaque visiteur peut faire un nombre fixe de requêtes par période. La durée de la période est la limite de requêtes divisée par le taux de recharge. Par exemple, une limite de 20 avec un taux de recharge de 10 par minute permet 20 requêtes toutes les 2 minutes. Chaque appel à l'API compte, pas seulement les questions. Une question peut donc utiliser plus d'une requête.",
       "persistence": {
         "label": "Persistance du limiteur de débit (mémoire | Redis)"
       },
       "singleAnonymousChatRunEnabled": "Limiter les utilisateurs anonymes à une seule réponse active à la fois",
-      "rateLimitCapacity": "Capacité du quota (requêtes)",
-      "rateLimitRefill": "Recharge du quota (requêtes/min)",
-      "authenticatedRateLimitCapacity": "Capacité du quota des utilisateurs authentifiés (requêtes)",
-      "authenticatedRateLimitRefill": "Recharge du quota des utilisateurs authentifiés (requêtes/min)"
+      "rateLimitCapacity": "Limite de requêtes par période (utilisateurs anonymes)",
+      "rateLimitRefill": "Taux de recharge en requêtes par minute (utilisateurs anonymes)",
+      "authenticatedRateLimitCapacity": "Limite de requêtes par période (utilisateurs connectés)",
+      "authenticatedRateLimitRefill": "Taux de recharge en requêtes par minute (utilisateurs connectés)"
     },
     "redaction": {
       "title": "Paramètres de rédaction",
@@ -1602,6 +1609,19 @@
     "expertFeedbackTitle": "Évaluation d'expert",
     "expertEmail": "Courriel de l'expert :",
     "deleteExpertFeedback": "Supprimer l'évaluation d'expert",
+    "editExpertFeedback": "Modifier l'évaluation d'expert",
+    "saveExpertFeedback": "Enregistrer les modifications",
+    "cancelExpertFeedbackEdits": "Annuler la modification",
+    "expertFeedbackUpdated": "Évaluation d'expert mise à jour.",
+    "expertFeedbackSaveFailed": "Impossible d'enregistrer vos modifications. Réessayez.",
+    "expertFeedbackDeleteFailed": "Impossible de supprimer l'évaluation d'expert. Réessayez.",
+    "expertFeedbackAlreadyReviewed": "Cette réponse a déjà une évaluation, donc la vôtre n'a pas été enregistrée. Rechargez la page pour la consulter.",
+    "neverStaleOn": "Toujours valide activé.",
+    "neverStaleOff": "Toujours valide désactivé.",
+    "neverStaleFailed": "Impossible de modifier Toujours valide. Réessayez.",
+    "expertFeedbackEditConflict": "Quelqu'un d'autre a modifié cette évaluation pendant que vous la modifiiez. Vos modifications n'ont pas été enregistrées. Rechargez la page pour voir la version la plus récente.",
+    "lastEdited": "Dernière modification :",
+    "lastEditedDateBy": "{date} par {email}",
     "publicFeedbackTitle": "Rétroaction publique",
     "autoEvalTitle": "Évaluation automatisée",
     "autoEvalDeletedAnnouncement": "Évaluation automatisée supprimée.",
@@ -1837,6 +1857,13 @@
       "trigger": "Toutes les principales pages référentes",
       "colUrl": "Page référente",
       "colCount": "Redirections"
+    },
+    "rejectedReferrers": {
+      "title": "Sites référents hors du gouvernement du Canada",
+      "subtitle": "Sites hors du gouvernement du Canada qui ont envoyé des membres du public vers Réponses IA. L’adresse n’a pas servi à répondre.",
+      "trigger": "Tous les sites référents hors du gouvernement du Canada",
+      "colHost": "Site",
+      "colCount": "Conversations"
     },
     "citations": {
       "title": "Principales pages citées",

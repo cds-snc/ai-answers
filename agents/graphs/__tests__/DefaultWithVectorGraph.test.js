@@ -53,7 +53,7 @@ vi.mock('../guardrails/index.js', () => ({
     runInitialPiiGuardrail: vi.fn(),
     runPostTranslationGuardrail: vi.fn(),
     runRedactionGuardrail: vi.fn((userMessage) => ({ redactedText: userMessage, redactedItems: [] })),
-    translateWithGuardrail: vi.fn((text) => ({ translatedText: text, originalLanguage: 'en' })),
+    translateWithGuardrail: vi.fn(({ text }) => ({ translatedText: text, originalLanguage: 'en' })),
     validateShortQueryOrThrow: vi.fn(),
 }));
 vi.mock('../services/piiService.js', () => ({
@@ -122,7 +122,8 @@ describe('DefaultWithVectorGraph Workflow', () => {
             conversationHistory: [],
             lang: 'en',
             department: 'dept',
-            selectedAI: 'openai'
+            selectedAI: 'openai',
+            serviceProfileId: 'default'
         };
 
         const resultState = await defaultWithVectorGraphApp.invoke(input);
@@ -219,6 +220,7 @@ describe('DefaultWithVectorGraph Workflow', () => {
             ],
             lang: 'en',
             selectedAI: 'openai',
+            serviceProfileId: 'default',
         };
 
         const resultState = await defaultWithVectorGraphApp.invoke(input);
