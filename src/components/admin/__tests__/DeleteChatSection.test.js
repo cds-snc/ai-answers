@@ -9,7 +9,7 @@ import { waitForAnnouncement } from '../../../../test/liveAnnouncer.js';
 
 const TRANSLATIONS = {
   'admin.deleteChat.success': '{chatId} deleted successfully.',
-  'admin.deleteChat.error': 'Failed to delete chat: {error}',
+  'admin.deleteChat.failed': 'Could not delete the chat. Try again.',
   'admin.deleteChat.idLabel': 'Chat ID',
   'admin.deleteChat.title': 'Delete a chat from the logs',
   'admin.deleteChat.button': 'Delete chat',
@@ -50,8 +50,9 @@ describe('DeleteChatSection error/success announcements', () => {
     vi.restoreAllMocks();
   });
 
-  it('wraps the untranslated error detail in a lang="en" code element, inside role="alert"', async () => {
+  it('shows a fixed translated message, never the raw error text, when the delete fails', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
     mockGetChat.mockResolvedValue({ chat: { chatId: VALID_CHAT_ID } });
     mockDeleteChat.mockRejectedValue(new Error('Failed to fetch'));
 
@@ -60,11 +61,39 @@ describe('DeleteChatSection error/success announcements', () => {
     fireEvent.change(screen.getByLabelText('Chat ID'), { target: { value: VALID_CHAT_ID } });
     fireEvent.click(screen.getByText('Delete chat'));
 
-    await waitForAnnouncement('Failed to delete chat: Failed to fetch', 'assertive', { exact: true });
+    await waitForAnnouncement('Could not delete the chat. Try again.', 'assertive', { exact: true });
+    expect(screen.queryByText(/Failed to fetch/)).toBeNull();
+    expect(document.querySelector('code[lang="en"]')).toBeNull();
+  });
 
-    const enSpan = document.querySelector('.status-message--error-box code[lang="en"]');
-    expect(enSpan).toBeTruthy();
-    expect(enSpan.textContent).toBe('Failed to fetch');
+  it('shows "not found" when the chat was deleted after it was looked up', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    mockGetChat.mockResolvedValue({ chat: { chatId: VALID_CHAT_ID } });
+    mockDeleteChat.mockRejectedValue(Object.assign(new Error('Chat not found'), { status: 404, code: 'notFound' }));
+
+    render(<DeleteChatSection lang="fr" />);
+
+    fireEvent.change(screen.getByLabelText('Chat ID'), { target: { value: VALID_CHAT_ID } });
+    fireEvent.click(screen.getByText('Delete chat'));
+
+    await waitForAnnouncement('admin.deleteChat.notFound', 'assertive', { exact: true });
+    expect(screen.queryByText(/Chat not found/)).toBeNull();
+  });
+
+  it.each(['notOwnChat', 'othersEvaluations'])('shows the translated reason, and keeps the chat ID, when the server refuses with %s', async (code) => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    mockGetChat.mockResolvedValue({ chat: { chatId: VALID_CHAT_ID } });
+    mockDeleteChat.mockRejectedValue(Object.assign(new Error('Refused'), { status: 403, code }));
+
+    render(<DeleteChatSection lang="fr" />);
+
+    fireEvent.change(screen.getByLabelText('Chat ID'), { target: { value: VALID_CHAT_ID } });
+    fireEvent.click(screen.getByText('Delete chat'));
+
+    await waitForAnnouncement(`admin.deleteChat.${code}`, 'assertive', { exact: true });
+    expect(document.querySelector('code[lang="en"]')).toBeNull();
+    expect(screen.getByLabelText('Chat ID').value).toBe(VALID_CHAT_ID);
   });
 
   it('announces a successful delete as role="status", not role="alert"', async () => {

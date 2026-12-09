@@ -3,10 +3,10 @@
   "version": "1.0.0",
   "type": "module",
   "private": true,
-  "packageManager": "npm@11.19.1",
+  "packageManager": "npm@11.21.3",
   "engines": {
-    "node": "24.22.1",
-    "npm": "11.19.1"
+    "node": "24.23.0",
+    "npm": "11.21.3"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.33.1",
@@ -67,7 +67,6 @@
     "flydrive": "^2.0.0",
     "googleapis": "^144.0.0",
     "gray-matter": "^4.0.3",
-    "http-proxy-middleware": "^3.0.7",
     "imvectordb": "^0.0.6",
     "install": "^0.13.0",
     "ip-address": "10.7.4",
@@ -79,7 +78,7 @@
     "lucide-react": "^0.454.0",
     "moment": "^2.31.0",
     "mongodb": "^6.9.0",
-    "mongoose": "^8.24.7",
+    "mongoose": "8.24.10",
     "nodemon": "^3.1.11",
     "notifications-node-client": "^8.2.1",
     "openai": "^7.45.1",
@@ -96,7 +95,7 @@
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-markdown": "^10.1.0",
-    "react-router-dom": "^7.18.2",
+    "react-router-dom": "^7.18.7",
     "recharts": "^2.15.3",
     "redis": "^5.10.0",
     "rehype-raw": "^7.0.0",
@@ -142,9 +141,15 @@
     ]
   },
   "overrides": {
-    "brace-expansion": "5.0.9",
-    "cross-spawn": "7.1.0",
-    "sharp": "0.35.0",
+    "brace-expansion": "5.0.13",
+    "cross-spawn": "7.1.1",
+    "nodemon": {
+      "minimatch": "11.0.10"
+    },
+    "@ts-morph/common": {
+      "minimatch": "11.0.10"
+    },
+    "sharp": "0.35.5",
     "postcss-svgo": {
       "svgo": "2.8.1"
     },
@@ -156,7 +161,10 @@
     "@storybook/addon-a11y": "8.6.19",
     "@storybook/addon-highlight": "8.6.19",
     "@storybook/theming": "8.6.19",
-    "js-yaml": "4.3.1"
+    "js-yaml": "4.3.2",
+    "tar": "8.0.5",
+    "ws": "8.23.0",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@babel/eslint-parser": "^7.25.9",

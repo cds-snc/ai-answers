@@ -217,11 +217,14 @@ describe('db-database-management collection list', () => {
   it('lists collections without updatedAt so the export form can hide its dates', async () => {
     await dbConnect();
     await import('../../../models/sessionState.js');
+    await import('../../../models/expertFeedbackRevision.js');
 
     const res = await runGet({});
     expect(res.statusCode).toBe(200);
     expect(res.payload.collections).toContain('chat');
-    expect(res.payload.collectionsWithoutDates).toContain('sessionstate');
+    expect(res.payload.collections).not.toContain('sessionstate');
+    expect(res.payload.collectionsWithoutDates).toContain('expertfeedbackrevision');
+    expect(res.payload.collectionsWithoutDates).not.toContain('sessionstate');
     expect(res.payload.collectionsWithoutDates).not.toContain('chat');
   });
 });

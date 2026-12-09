@@ -204,6 +204,9 @@
       "noChangesToSave": "No changes to save. Please edit the evaluation.",
       "explanationRequired": "Explanation is required.",
       "explanationRequiredField": "Explanation is required: {field}",
+      "citationUrlField": "Better citation URL",
+      "citationUrlHint": "Include https://",
+      "citationUrlInvalid": "Enter the full link, including https:// at the start.",
       "sentence1": "Sentence 1",
       "sentence2": "Sentence 2",
       "sentence3": "Sentence 3",
@@ -843,7 +846,7 @@
     "session": {
       "title": "Sessions",
       "filterLabel": "Filter sessions",
-      "sessionId": "Session ID",
+      "sessionId": "Session label",
       "sessionType": "Session type",
       "sessionTypes": {
         "auth": "Authenticated session",
@@ -1111,7 +1114,9 @@
       "loading": "Deleting...",
       "notFound": "Cannot delete chat: ID not found.",
       "success": "{chatId} deleted successfully.",
-      "error": "Failed to delete chat: {error}"
+      "failed": "Could not delete the chat. Try again.",
+      "notOwnChat": "You can't delete this chat because you didn't create it.",
+      "othersEvaluations": "You can't delete this chat because it would also delete someone else's evaluation."
     },
     "deleteExpertEval": {
       "title": "Delete an expert evaluation",
@@ -1127,6 +1132,11 @@
       "success": "Deleted {count} expert evaluation(s) for {chatId}.",
       "failed": "Could not delete the expert evaluation(s). Try again.",
       "partial": "Deleted {count} of {total} expert evaluations. The rest could not be deleted and are still listed.",
+      "notOwn": "You can only delete evaluations you wrote.",
+      "partialNotOwn": "Deleted {count} of {total} expert evaluations. You can only delete evaluations you wrote. The others are still listed.",
+      "othersHeading": "Other evaluations from this chat ID",
+      "othersIntro": "Contact the reviewer or an admin to delete.",
+      "onlyOthers": "You have no evaluations to delete for this chat ID.",
       "notEvaluated": "Not evaluated."
     }
   },
@@ -1150,6 +1160,7 @@
     },
     "2fa": {
       "title": "Two-factor authentication",
+      "pageTitle": "Two-factor authentication sign in",
       "code": "Verification code",
       "verify": "Verify code",
       "resend": "Resend code",
@@ -1357,7 +1368,8 @@
       "invalidEmail": "Invalid email or ; spacing",
       "downloadWebPageCacheDurationHours": "Enter a whole number from 1 to 24.",
       "searchContextCacheDurationHours": "Enter a whole number from 1 to 24.",
-      "invalidSearchProvider": "Select a valid search provider."
+      "invalidSearchProvider": "Select a valid search provider.",
+      "positiveWholeNumber": "Enter a whole number of 1 or more."
     },
     "cache": { "title": "Cache", "saveLabel": "Save cache settings" },
     "general": {
@@ -1502,11 +1514,13 @@
     "rateLimiting": {
       "title": "Rate limiting",
       "saveLabel": "Save rate limiting",
-      "description": "Each visitor can make a set number of requests per time window. The window length is the request limit divided by the refill rate. For example, a limit of 20 with a refill rate of 10 per minute allows 20 requests every 2 minutes. Every API call counts, not just questions, so one question can use more than one request.",
+      "description": "Each visitor can make a set number of requests per time window. The window length is the request limit divided by the refill rate. For example, a limit of 20 with a refill rate of 10 per minute allows 20 requests every 2 minutes. Every API call counts, not just questions, so one question can use more than one request. The anonymous answer budget is one limit shared by all anonymous users. Each answer request counts toward it, even if it fails. When it runs out, anonymous users must wait for the next window. It does not apply to signed-in users.",
       "persistence": {
         "label": "Rate-limiter persistence (memory | Redis)"
       },
       "singleAnonymousChatRunEnabled": "Limit anonymous users to one active answer at a time",
+      "anonymousChatRunBudget": "Anonymous answer budget (answers per window, shared by all anonymous users)",
+      "anonymousChatRunBudgetWindowMinutes": "Anonymous answer budget window (minutes)",
       "rateLimitCapacity": "Request limit per window (anonymous users)",
       "rateLimitRefill": "Refill rate in requests per minute (anonymous users)",
       "authenticatedRateLimitCapacity": "Request limit per window (signed-in users)",

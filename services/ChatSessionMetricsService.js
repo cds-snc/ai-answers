@@ -2,6 +2,7 @@ import { SessionState } from '../models/sessionState.js';
 import dbConnect from '../api/db/db-connect.js';
 import { getRateLimiterConfig } from '../middleware/rate-limiter.js';
 import { SettingsService } from './SettingsService.js';
+import { sessionLogId } from '../middleware/session-log-id.js';
 
 class ChatSessionMetricsService {
   constructor() {
@@ -30,7 +31,7 @@ class ChatSessionMetricsService {
   // Called when a chat is created or accessed
   registerChat(sessionId, chatId) {
     if (!sessionId || !chatId) return;
-    if (console && console.debug) console.debug('[ChatSessionMetricsService] registerChat', { sessionId, chatId });
+    if (console && console.debug) console.debug('[ChatSessionMetricsService] registerChat', { chatId });
     this.chatToSession.set(chatId, sessionId);
     const m = this._ensureMetricsEntry(sessionId);
     m.chatIds.add(chatId);
@@ -279,7 +280,8 @@ class ChatSessionMetricsService {
         }
 
         out.push({
-          sessionId,
+          // Never return the raw session ID (security review theme 3, AIA-004).
+          sessionId: sessionLogId(sessionId),
           sessionType,
           chatId: cid || null,
           // Use rate-limiter remaining points as the authoritative credits source.

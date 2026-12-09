@@ -41,6 +41,13 @@ inputs = {
   vpc_private_subnet_ids = dependency.network.outputs.vpc_private_subnet_ids
   vpc_public_subnet_ids  = dependency.network.outputs.vpc_public_subnet_ids
   vpc_cidr_block         = dependency.network.outputs.vpc_cidr_block
+
+  # Origin lock: on. GET /__origin-check returned 200 through Akamai on both
+  # hostnames (v1.218.0), so the listener now refuses (403) any request without
+  # the header. To roll back, set this to false and release. The secret comes
+  # from the PROD_ORIGIN_VERIFY_SECRET GitHub secret. See
+  # docs/architecture/infrastructure-diagram.md.
+  origin_lock_enforced = true
 }
 
 include {

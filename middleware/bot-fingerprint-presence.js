@@ -2,6 +2,7 @@
 // If absent but present in request body, hashes and stores it (lazy init).
 // Then validates presence; if still absent, responds with 403 (botDetected).
 import { hashVisitorId } from './fingerprint-pepper.js';
+import { errorLogFields } from './session-log-id.js';
 
 // Explicit list of routes that require fingerprint verification for anonymous users.
 // These are the chat flow endpoints called during user interactions.
@@ -15,9 +16,13 @@ const FINGERPRINT_EXEMPT_PATHS = [];
 /**
  * Checks if the URL matches any path in the given list.
  * Uses includes() for flexibility with query strings.
+ * Lower-cases the URL first (AIA-003): server.js turns on case-sensitive
+ * routing so /API/CHAT/CHAT-GRAPH-RUN never reaches the handler, and this keeps
+ * the check closed even if that setting is ever removed. Paths above are lower case.
  */
 function matchesPath(url, paths) {
-  return paths.some(path => url.includes(path));
+  const lowerUrl = url.toLowerCase();
+  return paths.some(path => lowerUrl.includes(path));
 }
 
 function saveSession(req, reason) {
@@ -25,29 +30,18 @@ function saveSession(req, reason) {
     return Promise.resolve(false);
   }
 
-  const sessionId = req.sessionID || req.session.id || 'unknown';
-  console.info('[botFingerprintPresence] saving session', {
-    reason,
-    sessionId,
-    hasVisitorId: Boolean(req.session.visitorId),
-  });
-
+  // Never log the session ID: with the session secret it is enough to forge
+  // the session cookie (security review theme 3, AIA-004).
   return new Promise((resolve, reject) => {
     req.session.save((err) => {
       if (err) {
         console.error('[botFingerprintPresence] failed to save session', {
           reason,
-          sessionId,
-          message: err.message,
+          ...errorLogFields(err),
         });
         reject(err);
         return;
       }
-      console.info('[botFingerprintPresence] saved session', {
-        reason,
-        sessionId,
-        hasVisitorId: Boolean(req.session.visitorId),
-      });
       resolve(true);
     });
   });
@@ -86,10 +80,7 @@ export default async function botFingerprintPresence(req, res, next) {
     const incomingHashedVisitorId = visitorId ? hashVisitorId(visitorId) : null;
 
     if (req.session.visitorId && incomingHashedVisitorId && req.session.visitorId !== incomingHashedVisitorId) {
-      console.warn('[botFingerprintPresence] visitorId mismatch, allowing request to continue:', {
-        url,
-        sessionId: req.sessionID || req.session.id || 'unknown',
-      });
+      console.warn('[botFingerprintPresence] visitorId mismatch, allowing request to continue:', { url });
     }
 
     if (!req.session.visitorId && visitorId) {
@@ -107,7 +98,7 @@ export default async function botFingerprintPresence(req, res, next) {
 
     return next();
   } catch (e) {
-    if (console && console.error) console.error('botFingerprintPresence error', e);
+    if (console && console.error) console.error('botFingerprintPresence error', errorLogFields(e));
     res.statusCode = 500;
     res.setHeader('Content-Type', 'application/json');
     return res.end(JSON.stringify({ error: 'server_error' }));

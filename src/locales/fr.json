@@ -204,6 +204,9 @@
       "noChangesToSave": "Aucune modification à enregistrer. Veuillez modifier l'évaluation.",
       "explanationRequired": "Une explication est requise.",
       "explanationRequiredField": "Une explication est requise : {field}",
+      "citationUrlField": "Meilleure URL de citation",
+      "citationUrlHint": "Incluez https://",
+      "citationUrlInvalid": "Entrez le lien complet, y compris https:// au début.",
       "sentence1": "Phrase 1",
       "sentence2": "Phrase 2",
       "sentence3": "Phrase 3",
@@ -843,7 +846,7 @@
     "session": {
       "title": "Sessions",
       "filterLabel": "Filtrer les sessions",
-      "sessionId": "ID de session",
+      "sessionId": "Libellé de session",
       "sessionType": "Type de session",
       "sessionTypes": {
         "auth": "Session authentifiée",
@@ -1089,7 +1092,9 @@
       "loading": "Suppression en cours...",
       "notFound": "Impossible de supprimer le chat : ID introuvable.",
       "success": "{chatId} supprimé avec succès.",
-      "error": "Échec de la suppression du chat : {error}"
+      "failed": "Impossible de supprimer le chat. Réessayez.",
+      "notOwnChat": "Vous ne pouvez pas supprimer ce chat, car vous ne l'avez pas créé.",
+      "othersEvaluations": "Vous ne pouvez pas supprimer ce chat, car cela supprimerait aussi l'évaluation d'une autre personne."
     },
     "deleteExpertEval": {
       "title": "Supprimer une évaluation d'expert",
@@ -1105,6 +1110,11 @@
       "success": "Supprimé {count} évaluation(s) d'expert pour {chatId}.",
       "failed": "Impossible de supprimer la ou les évaluations d'expert. Réessayez.",
       "partial": "{count} évaluation(s) d'expert supprimée(s) sur {total}. Les autres n'ont pas pu être supprimées et sont toujours dans la liste.",
+      "notOwn": "Vous pouvez seulement supprimer les évaluations que vous avez rédigées.",
+      "partialNotOwn": "{count} évaluation(s) d'expert supprimée(s) sur {total}. Vous pouvez seulement supprimer les évaluations que vous avez rédigées. Les autres sont toujours dans la liste.",
+      "othersHeading": "Autres évaluations pour cet ID de clavardage",
+      "othersIntro": "Communiquez avec l'évaluateur ou un administrateur pour les supprimer.",
+      "onlyOthers": "Vous n'avez aucune évaluation à supprimer pour cet ID de chat.",
       "notEvaluated": "Non évalué."
     },
     "chatLogs": {
@@ -1163,6 +1173,7 @@
     },
     "2fa": {
       "title": "Authentification à deux facteurs",
+      "pageTitle": "Connexion par authentification à deux facteurs",
       "code": "Code de vérification",
       "verify": "Vérifier le code",
       "resend": "Renvoyer le code",
@@ -1357,7 +1368,8 @@
       "invalidEmail": "Courriel ou espacement du « ; » invalide",
       "downloadWebPageCacheDurationHours": "Saisissez un nombre entier de 1 à 24.",
       "searchContextCacheDurationHours": "Saisissez un nombre entier de 1 à 24.",
-      "invalidSearchProvider": "Sélectionnez un fournisseur de recherche valide."
+      "invalidSearchProvider": "Sélectionnez un fournisseur de recherche valide.",
+      "positiveWholeNumber": "Saisissez un nombre entier de 1 ou plus."
     },
     "cache": { "title": "Cache", "saveLabel": "Enregistrer les paramètres du cache" },
     "general": {
@@ -1502,11 +1514,13 @@
     "rateLimiting": {
       "title": "Limitation du débit",
       "saveLabel": "Enregistrer la limitation du débit",
-      "description": "Chaque visiteur peut faire un nombre fixe de requêtes par période. La durée de la période est la limite de requêtes divisée par le taux de recharge. Par exemple, une limite de 20 avec un taux de recharge de 10 par minute permet 20 requêtes toutes les 2 minutes. Chaque appel à l'API compte, pas seulement les questions. Une question peut donc utiliser plus d'une requête.",
+      "description": "Chaque visiteur peut faire un nombre fixe de requêtes par période. La durée de la période est la limite de requêtes divisée par le taux de recharge. Par exemple, une limite de 20 avec un taux de recharge de 10 par minute permet 20 requêtes toutes les 2 minutes. Chaque appel à l'API compte, pas seulement les questions. Une question peut donc utiliser plus d'une requête. Le budget de réponses anonymes est une seule limite partagée par tous les utilisateurs anonymes. Chaque demande de réponse est comptée, même si elle échoue. Lorsqu'il est épuisé, les utilisateurs anonymes doivent attendre la prochaine période. Il ne s'applique pas aux utilisateurs connectés.",
       "persistence": {
         "label": "Persistance du limiteur de débit (mémoire | Redis)"
       },
       "singleAnonymousChatRunEnabled": "Limiter les utilisateurs anonymes à une seule réponse active à la fois",
+      "anonymousChatRunBudget": "Budget de réponses anonymes (réponses par période, partagé par tous les utilisateurs anonymes)",
+      "anonymousChatRunBudgetWindowMinutes": "Période du budget de réponses anonymes (minutes)",
       "rateLimitCapacity": "Limite de requêtes par période (utilisateurs anonymes)",
       "rateLimitRefill": "Taux de recharge en requêtes par minute (utilisateurs anonymes)",
       "authenticatedRateLimitCapacity": "Limite de requêtes par période (utilisateurs connectés)",

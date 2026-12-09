@@ -67,7 +67,20 @@ const isPlausibleEmail = (value) => {
 // that fails isPlausibleEmail the same way a typo'd address would. Rather
 // than build detection for that, the message itself names both likely
 // causes (settings.validation.invalidEmail: "Invalid email or ; spacing").
+const isPositiveWholeNumber = (value) => {
+  const number = Number(value);
+  return Number.isInteger(number) && number >= 1;
+};
+
 const FIELD_VALIDATORS = {
+  // AIA-003: 0 or a negative would otherwise be swapped for the default without
+  // a word (middleware/rate-limiter.js), and a fraction is not a count.
+  'session.anonymousChatRunBudget': (value) => (
+    isPositiveWholeNumber(value) ? null : { i18nKey: 'settings.validation.positiveWholeNumber' }
+  ),
+  'session.anonymousChatRunBudgetWindowMinutes': (value) => (
+    isPositiveWholeNumber(value) ? null : { i18nKey: 'settings.validation.positiveWholeNumber' }
+  ),
   'searchContext.cache.durationHours': (value) => {
     const hours = Number(value);
     return Number.isInteger(hours) && hours >= 1 && hours <= 24
@@ -157,6 +170,9 @@ const SETTING_DEFAULTS = {
   'connectivity.simulation.search': 'false',
   'connectivity.simulation.llm': 'false',
   'session.singleAnonymousChatRunEnabled': 'true',
+  // Same values as DEFAULT_ANONYMOUS_CHAT_RUN_BUDGET* in middleware/rate-limiter.js.
+  'session.anonymousChatRunBudget': '300',
+  'session.anonymousChatRunBudgetWindowMinutes': '10',
   'session.authenticatedRateLimitCapacity': '300',
   'session.authenticatedRateLimitRefillPerSec': '300',
 };

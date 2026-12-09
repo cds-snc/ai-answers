@@ -58,6 +58,9 @@ const ChatInterface = ({
   readOnly = false,
   userLeftChatRef,
   onExpertFeedbackChange,
+  onExpertFeedbackSaved,
+  thankYouMessageId,
+  onThankYouDismissed,
   reappearedFeedback,
 }) => {
   // Add safeT helper function
@@ -759,12 +762,9 @@ const ChatInterface = ({
                       </p>
                       {message.searchUrl && (
                         <>
-                          <CanadaCaAccessibleLabel
-                            as="p"
-                            className="error-message"
-                            text={safeT("homepage.chat.messages.shortQueryDetails")}
-                            lang={lang}
-                          />
+                          <p className="error-message">
+                            {safeT("homepage.chat.messages.shortQueryDetails")}
+                          </p>
                           <p className="error-message">
                             {/* Link accessible name must stay one atomic string, so the
                                 appended search query is folded into `text` rather than
@@ -812,7 +812,10 @@ const ChatInterface = ({
                           </p>
                           {caches &&
                             message.interaction.answer.answerType !== "question" &&
-                            !message.interaction.expertFeedback && (
+                            // Stays for the just-saved one, so its "Thank you"
+                            // shows above the summary until the next click.
+                            (!message.interaction.expertFeedback ||
+                              thankYouMessageId === message.id) && (
                               <FeedbackComponent
                                 lang={effectiveAdminLang}
                                 sentences={
@@ -851,8 +854,9 @@ const ChatInterface = ({
                                   "homepage.chat.textarea.ariaLabel.skipfo"
                                 )}
                                 onExpertFeedbackChange={(expertFeedback) =>
-                                  onExpertFeedbackChange?.(message.id, expertFeedback)
+                                  onExpertFeedbackSaved?.(message.id, expertFeedback)
                                 }
+                                onThankYouDismissed={onThankYouDismissed}
                                 // Only set for the one message whose expert
                                 // feedback was just deleted - tells
                                 // FeedbackComponent to move focus into

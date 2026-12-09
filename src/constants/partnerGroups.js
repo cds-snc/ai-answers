@@ -16,6 +16,7 @@
 // to tag issues with specific team members.
 export const PARTNER_GROUP_LABELS = {
   'Military transitions': { en: 'Military transitions', fr: 'Transitions militaires', institution: 'DND-MDN' },
+  'CAF Offer': { en: 'CAF Offer', fr: 'Offre des FAC', institution: 'DND-MDN' },
   'AI Answers QA': { en: 'AI Answers QA', fr: 'AQ de Réponses IA', institution: 'CEO-BEC' },
 };
 

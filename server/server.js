@@ -157,6 +157,12 @@ ConversationIntegrityService.assertConfigured();
 assertFingerprintPepperConfigured();
 
 const app = express();
+// AIA-003: Express routes are case-insensitive by default, so
+// /API/CHAT/CHAT-GRAPH-RUN reached the chat handler while the middleware that
+// looks for the lower-case path (fingerprint, run lock, anonymous budget)
+// let it through. Every route here is lower case. Must be set before the first
+// app.use, which creates the router.
+app.set('case sensitive routing', true);
 
 const normalizePath = normalizePathname;
 

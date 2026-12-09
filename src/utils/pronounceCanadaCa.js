@@ -30,13 +30,26 @@ export function canadaCaAriaLabel(text, lang = 'en') {
   return text.replace(CANADA_CA_RE, spoken);
 }
 
+// Only elements that can take an accessible name. On <p>/<span>/<div>,
+// screen readers ignore aria-label, and the aria-hidden text leaves them
+// nothing to read, so the whole element goes silent. Use plain text there.
+// <label> has no role of its own: its aria-label is only read when the
+// field points to it with aria-labelledby (as the chat textarea does).
+const NAMEABLE_ELEMENTS = new Set(['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'a', 'button', 'label']);
+
 // Shared implementation of the canadaCaAriaLabel atomic-name pattern (see the
 // comment above canadaCaAriaLabel) for elements whose accessible name is a
 // literal aria-label rather than derived from mixed content — headings,
-// labels, links. Renders as `as` (default 'span'), forwarding any other
-// props (className, href, htmlFor, ...) to it. Centralizes the
-// aria-label/aria-hidden wiring so call sites don't each re-derive it.
-export function CanadaCaAccessibleLabel({ as: As = 'span', text, lang = 'en', ...rest }) {
+// labels, links. Renders as `as` (required, one of NAMEABLE_ELEMENTS),
+// forwarding any other props (className, href, htmlFor, ...) to it.
+// Centralizes the aria-label/aria-hidden wiring so call sites don't each
+// re-derive it.
+export function CanadaCaAccessibleLabel({ as: As, text, lang = 'en', ...rest }) {
+  if (!NAMEABLE_ELEMENTS.has(As)) {
+    throw new Error(
+      `CanadaCaAccessibleLabel: as="${As}" can't take an accessible name. Use a heading, a, button or label, or plain text for prose.`
+    );
+  }
   const ariaLabel = canadaCaAriaLabel(text, lang);
   return (
     // {...rest} spreads before aria-label so the computed value always wins,

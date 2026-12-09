@@ -286,7 +286,7 @@ describe('UsersPage institution and group columns', () => {
 
     fireEvent.change(await screen.findByLabelText('users.columns.institution — a@b.com'), { target: { value: 'DND-MDN' } });
     const groupAfter = screen.getByLabelText('users.columns.group — a@b.com');
-    expect(Array.from(groupAfter.options).map(o => o.value)).toEqual(['', 'Military transitions']);
+    expect(Array.from(groupAfter.options).map(o => o.value)).toEqual(['', 'Military transitions', 'CAF Offer']);
     fireEvent.change(groupAfter, { target: { value: 'Military transitions' } });
     expect(mockUpdate).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByText('users.actions.save'));

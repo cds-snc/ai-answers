@@ -85,25 +85,37 @@ describe('canadaCaAriaLabel', () => {
 });
 
 describe('CanadaCaAccessibleLabel', () => {
-  it('renders the default span with a computed aria-label and aria-hidden visible text when the text mentions Canada.ca', () => {
-    render(<CanadaCaAccessibleLabel text="Ask a Canada.ca question" lang="en" />);
-    const el = screen.getByText('Ask a Canada.ca question', { selector: '[aria-hidden="true"]' });
-    expect(el).toBeTruthy();
-    expect(el.parentElement.tagName).toBe('SPAN');
-    expect(el.parentElement.getAttribute('aria-label')).toBe('Ask a Canada dot CA question');
-  });
-
-  it('renders plain text with no aria-label when there is no Canada.ca mention', () => {
-    render(<CanadaCaAccessibleLabel text="Ask a follow-up question" lang="en" />);
-    const el = screen.getByText('Ask a follow-up question');
-    expect(el.getAttribute('aria-label')).toBe(null);
-    expect(el.querySelector('[aria-hidden]')).toBe(null);
-  });
-
-  it('renders as the element given in the "as" prop', () => {
+  it('renders the element with a computed aria-label and aria-hidden visible text when the text mentions Canada.ca', () => {
     render(<CanadaCaAccessibleLabel as="h2" text="Ask a Canada.ca question" lang="en" />);
     const heading = screen.getByRole('heading', { level: 2, hidden: true });
     expect(heading.getAttribute('aria-label')).toBe('Ask a Canada dot CA question');
+    const visible = heading.querySelector('[aria-hidden="true"]');
+    expect(visible.textContent).toBe('Ask a Canada.ca question');
+  });
+
+  it('renders plain text with no aria-label when there is no Canada.ca mention', () => {
+    render(<CanadaCaAccessibleLabel as="h2" text="Ask a follow-up question" lang="en" />);
+    const heading = screen.getByRole('heading', { level: 2 });
+    expect(heading.textContent).toBe('Ask a follow-up question');
+    expect(heading.getAttribute('aria-label')).toBe(null);
+    expect(heading.querySelector('[aria-hidden]')).toBe(null);
+  });
+
+  it.each(['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'a', 'button', 'label'])(
+    'accepts <%s>, which can take an accessible name',
+    (as) => {
+      expect(() =>
+        render(<CanadaCaAccessibleLabel as={as} text="Canada.ca" lang="en" />)
+      ).not.toThrow();
+    }
+  );
+
+  // <p>/<span>/<div> can't take an aria-label, so screen readers ignore it and
+  // the aria-hidden text leaves them nothing to read — the whole element goes silent.
+  it.each(['p', 'span', 'div', undefined])('throws for as=%s', (as) => {
+    expect(() =>
+      render(<CanadaCaAccessibleLabel as={as} text="Canada.ca" lang="en" />)
+    ).toThrow(/CanadaCaAccessibleLabel/);
   });
 
   it('forwards other props (e.g. href, className) to the rendered element', () => {
@@ -125,20 +137,19 @@ describe('CanadaCaAccessibleLabel', () => {
   it('the computed aria-label always wins over a caller-supplied aria-label prop', () => {
     render(
       <CanadaCaAccessibleLabel
+        as="h2"
         text="Ask a Canada.ca question"
         lang="en"
         aria-label="should not appear"
       />
     );
-    const el = screen.getByText('Ask a Canada.ca question', { selector: '[aria-hidden="true"]' });
-    expect(el.parentElement.getAttribute('aria-label')).toBe('Ask a Canada dot CA question');
+    const heading = screen.getByRole('heading', { level: 2, hidden: true });
+    expect(heading.getAttribute('aria-label')).toBe('Ask a Canada dot CA question');
   });
 
   it('uses the French phonetic phrase when lang="fr"', () => {
-    render(<CanadaCaAccessibleLabel text="Posez une question sur Canada.ca" lang="fr" />);
-    const el = screen.getByText('Posez une question sur Canada.ca', { selector: '[aria-hidden="true"]' });
-    expect(el.parentElement.getAttribute('aria-label')).toBe(
-      'Posez une question sur Canada point CA'
-    );
+    render(<CanadaCaAccessibleLabel as="h2" text="Posez une question sur Canada.ca" lang="fr" />);
+    const heading = screen.getByRole('heading', { level: 2, hidden: true });
+    expect(heading.getAttribute('aria-label')).toBe('Posez une question sur Canada point CA');
   });
 });

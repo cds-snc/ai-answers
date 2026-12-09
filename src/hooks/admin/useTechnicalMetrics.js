@@ -89,8 +89,8 @@ export function useTechnicalMetrics() {
             // fallback) — it's untranslated and must not be run through a
             // t() template as a plain string substitution. The component
             // wraps it in its own lang="en" span around a translated
-            // template, same pattern as DeleteChatSection.js /
-            // ChatLogsDashboard.js / MetricsDashboard.js.
+            // template, same pattern as ChatLogsDashboard.js /
+            // MetricsDashboard.js.
             updateError(key, err.message || String(err));
           }
         } finally {
