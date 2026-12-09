@@ -8,6 +8,7 @@ import storageService from './Storage.js';
 import { AzureOpenAI } from 'openai';
 import { google } from 'googleapis';
 import { SettingsService } from './SettingsService.js';
+import CoveoQuotaService from './CoveoQuotaService.js';
 
 const CONNECTIVITY_TIMEOUT_MS = 10000;
 const SIMULATION_KEYS = {
@@ -319,6 +320,19 @@ async function testCanadaCaSearch() {
             message: 'CANADA_CA_SEARCH_URI or CANADA_CA_SEARCH_API_KEY not set',
             latencyMs: Date.now() - startTime,
             configured: false,
+        };
+    }
+
+    // A probe is a real Coveo request and takes daily quota (#2026). Once the
+    // quota is used up, skip it and report a warning, not an error: the
+    // health monitor auto-disables the site on errors, and Coveo itself is fine.
+    if (!(await CoveoQuotaService.tryConsume())) {
+        return {
+            service: 'Canada.ca search',
+            status: 'warning',
+            message: 'Daily Canada.ca search limit reached; probe skipped',
+            latencyMs: Date.now() - startTime,
+            configured: true,
         };
     }
 

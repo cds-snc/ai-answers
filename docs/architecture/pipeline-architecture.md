@@ -395,7 +395,7 @@ verified answer is found
 - Configurable via `searchProvider` parameter
 - Tools: `canadaCaContextSearch.js`, `googleContextSearch.js`
 - **Failover:** each provider is the other's fallback (`searchWithFailover` in
-  `SearchContextService.js`). A failed search (an outage or a Coveo 429)
+  `SearchContextService.js`). A failed search (an outage, a Coveo 429, or the daily cap below)
   is re-run on the other provider; the simplified-query retry fails over the same way.
   The context records the provider that actually searched (`context.searchProvider`);
   the chat keeps the requested one. The technical metrics dashboard's search count
@@ -407,6 +407,14 @@ verified answer is found
 - **Health check:** the health monitor's search check (`testSearchProviders`) reports an
   error only when every configured provider fails, since failover keeps chats working
   while one is down.
+- **Canada.ca daily cap** (`search.canadaca.dailyLimit`, default 10,000, UTC days):
+  `services/CoveoQuotaService.js` takes one unit before every Coveo HTTP request,
+  retries and health probes included. It never upserts the counter, so the cap holds
+  even if the unique index on (date, service, type, event) is missing; the index
+  only prevents duplicate counters when servers race to create the day's counter.
+  Once it is used up, no request reaches Coveo: the search fails with
+  `quotaExceeded` (not counted as a Coveo call or error) and goes to Google. One alert
+  email is sent. At the cap the health probe reports a warning, not an error.
 - **Throttling:** Coveo throttles at 5 queries a second. Nothing here throttles, and a
   429 is not retried, so a throttled search fails over too.
 - **Planned: Google → Vertex AI Search.** Google search is deprecated on January 1, 2027. It

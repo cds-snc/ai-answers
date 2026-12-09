@@ -21,6 +21,7 @@ import ServerDataTable from '../components/admin/ServerDataTable.js';
 import { escapeHtmlAttribute } from '../utils/reviewLink.js';
 import { formatLocaleDate } from '../utils/formatLocaleDate.js';
 import { auditActionLabelKey, formatAuditMetadata } from '../utils/settings/auditHistory.js';
+import { formatNumber } from '../utils/numberFormat.js';
 
 const UNSAVED_WARNING_ANNOUNCE_DELAY_MS = 4000;
 
@@ -77,6 +78,7 @@ const SETTINGS_LOAD_DEFAULTS = {
   'workflow.default': DEFAULT_WORKFLOW,
   'model.default': 'openai-gpt51',
   'search.default': DEFAULT_SEARCH_PROVIDER,
+  'search.canadaca.dailyLimit': '10000',
   'searchContext.cache.enabled': 'false',
   'searchContext.cache.durationHours': '12',
   'chat.transport': 'sse',
@@ -128,7 +130,8 @@ const SETTINGS_LOAD_KEYS = Object.keys(SETTINGS_LOAD_DEFAULTS);
 const SECTION_KEYS = {
   general: [
     'siteStatus', 'deploymentMode', 'vectorServiceType', 'workflow.default',
-    'chat.transport', 'model.default', 'search.default', 'guardrail.indigenousLanguageBlocking', 'site.baseUrl',
+    'chat.transport', 'model.default', 'search.default', 'search.canadaca.dailyLimit',
+    'guardrail.indigenousLanguageBlocking', 'site.baseUrl',
   ],
   cache: ['searchContext.cache.enabled', 'searchContext.cache.durationHours', 'downloadWebPage.cache.enabled', 'downloadWebPage.cache.durationHours'],
   health: [
@@ -189,6 +192,7 @@ const FIELD_META = {
   'downloadWebPage.cache.durationHours': { fieldId: 'download-web-page-cache-duration-hours', labelKey: 'settings.downloadWebPageCache.durationHoursLabel' },
   'model.default': { fieldId: 'default-model', labelKey: 'settings.defaultModel.label' },
   'search.default': { fieldId: 'default-search-provider', labelKey: 'settings.defaultSearchProvider.label' },
+  'search.canadaca.dailyLimit': { fieldId: 'canadaca-daily-limit', labelKey: 'settings.canadaCaDailyLimit.label' },
   'searchContext.cache.enabled': { fieldId: 'search-context-cache-enabled', labelKey: 'settings.searchContextCache.enabledLabel' },
   'searchContext.cache.durationHours': { fieldId: 'search-context-cache-duration-hours', labelKey: 'settings.searchContextCache.durationHoursLabel' },
   'guardrail.indigenousLanguageBlocking': { fieldId: 'indigenous-language-blocking', labelKey: 'settings.indigenousLanguageBlocking.label' },
@@ -261,6 +265,10 @@ const SettingsPage = ({ lang = 'en' }) => {
   // Default model setting — decoupled from workflow so model upgrades are a Settings change
   const [defaultModel, setDefaultModel] = useState('openai-gpt51');
   const [defaultSearchProvider, setDefaultSearchProvider] = useState(DEFAULT_SEARCH_PROVIDER);
+  const [canadaCaDailyLimit, setCanadaCaDailyLimit] = useState('10000');
+  // Today's Canada.ca request count; null until loaded, and stays null if the
+  // read fails (the line is informational, so it is simply left out).
+  const [canadaCaUsedToday, setCanadaCaUsedToday] = useState(null);
   const [searchContextCacheEnabled, setSearchContextCacheEnabled] = useState('false');
   const [searchContextCacheDurationHours, setSearchContextCacheDurationHours] = useState('12');
   const [clearingSearchCache, setClearingSearchCache] = useState(false);
@@ -421,6 +429,12 @@ const SettingsPage = ({ lang = 'en' }) => {
     }
   };
 
+  useEffect(() => {
+    DataStoreService.getSearchUsage()
+      .then(({ used }) => setCanadaCaUsedToday(used))
+      .catch(() => {});
+  }, []);
+
   // TODO(follow-up, pre-existing): this mount-time load and a field's own
   // onChange (below, e.g. setDefaultWorkflow(v) via stageChange) both call
   // setDefaultWorkflow with no sequencing between them. A slow initial GET
@@ -442,6 +456,7 @@ const SettingsPage = ({ lang = 'en' }) => {
       setDefaultWorkflow(allowedWorkflows.includes(defaultWorkflowSetting) ? defaultWorkflowSetting : DEFAULT_WORKFLOW);
       setDefaultModel(settings['model.default'] || AVAILABLE_MODELS[0].value);
       setDefaultSearchProvider(SEARCH_PROVIDER_VALUES.includes(settings['search.default']) ? settings['search.default'] : DEFAULT_SEARCH_PROVIDER);
+      setCanadaCaDailyLimit(String(settings['search.canadaca.dailyLimit'] ?? '10000'));
       setSearchContextCacheEnabled(String(settings['searchContext.cache.enabled'] ?? 'false'));
       setSearchContextCacheDurationHours(String(settings['searchContext.cache.durationHours'] ?? '12'));
       setChatTransport(['sse', 'ndjson'].includes(settings['chat.transport']) ? settings['chat.transport'] : 'sse');
@@ -859,6 +874,36 @@ const SettingsPage = ({ lang = 'en' }) => {
               <option key={provider.value} value={provider.value}>{t(provider.labelKey)}</option>
             ))}
           </select>
+
+            {fieldErrors['search.canadaca.dailyLimit'] && (
+              <FeedbackInlineError id="canadaca-daily-limit-error" message={fieldErrors['search.canadaca.dailyLimit']} announce={false} />
+            )}
+          <label htmlFor="canadaca-daily-limit" className="filter-label display-block mt-200">
+            {t('settings.canadaCaDailyLimit.label')}
+          </label>
+          <p id="canadaca-daily-limit-hint" className="field-hint">
+            {t('settings.canadaCaDailyLimit.description')}
+            {canadaCaUsedToday !== null && (
+              <> {t('settings.canadaCaDailyLimit.usedToday').replace('{used}', () => formatNumber(canadaCaUsedToday, lang))}</>
+            )}
+          </p>
+          <input
+            id="canadaca-daily-limit"
+            className="filter-input"
+            type="number"
+            min="1"
+            step="1"
+            value={canadaCaDailyLimit}
+            onChange={(e) => { const v = e.target.value; setCanadaCaDailyLimit(v); stageChange('search.canadaca.dailyLimit', v); }}
+            onBlur={() => {
+              // 0 isn't a valid limit, so a cleared field goes back to the default.
+              if (canadaCaDailyLimit === '') { setCanadaCaDailyLimit('10000'); stageChange('search.canadaca.dailyLimit', '10000'); }
+            }}
+            disabled={sectionSaving.general}
+            aria-describedby={fieldErrors['search.canadaca.dailyLimit']
+              ? 'canadaca-daily-limit-hint canadaca-daily-limit-error'
+              : 'canadaca-daily-limit-hint'}
+          />
 
             {fieldErrors['guardrail.indigenousLanguageBlocking'] && (
               <FeedbackInlineError id="indigenous-language-blocking-error" message={fieldErrors['guardrail.indigenousLanguageBlocking']} announce={false} />

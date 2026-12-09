@@ -249,6 +249,19 @@ describe('SearchContextService error recording', () => {
         expect(AgentOrchestratorService.invokeWithStrategy).toHaveBeenCalledTimes(1);
     });
 
+    it('sends the search to google, with no Coveo error counted, once the Canada.ca daily limit is reached', async () => {
+        canadaContextSearch.mockResolvedValue({ failed: true, quotaExceeded: true, results: 'Search failed: limit', provider: 'canadaca' });
+        googleContextSearch.mockResolvedValue({ results: 'Title: A\nTitle: B', provider: 'google' });
+
+        const result = await SearchContextService.search({ searchService: 'canadaca' });
+
+        expect(result).toMatchObject({ provider: 'google', results: 'Title: A\nTitle: B' });
+        expect(recordErrorMock).not.toHaveBeenCalled();
+        // No request reached Coveo, so no Canada.ca call is counted either.
+        expect(recordProviderCallMock).not.toHaveBeenCalledWith({ service: 'search', type: 'canadaca' });
+        expect(recordProviderCallMock).toHaveBeenCalledWith({ service: 'search', type: 'google' });
+    });
+
     it('uses the fallback provider for the simplified-query retry too', async () => {
         canadaContextSearch
             .mockResolvedValueOnce({ results: 'No results found.', provider: 'canadaca' })

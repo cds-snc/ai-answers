@@ -41,16 +41,24 @@ async function performSearch(query, lang, searchService = 'canadaca', chatId = '
     // return the same permanent error. The tools call back here on each attempt
     // so the retry metric still gets recorded.
     try {
-        ServiceCallMetricsService.recordProviderCall({ service: 'search', type: provider });
-        const result = await searchFunction(query, lang, {
-            // Fire-and-forget — not awaited, see ServiceCallMetricsService's contract.
-            onRetry: () => ServiceCallMetricsService.recordRetry({ service: 'search', type: provider }),
-        });
+        let result;
+        try {
+            result = await searchFunction(query, lang, {
+                // Fire-and-forget — not awaited, see ServiceCallMetricsService's contract.
+                onRetry: () => ServiceCallMetricsService.recordRetry({ service: 'search', type: provider }),
+            });
+        } finally {
+            // Recorded after the call so a search refused by the Canada.ca daily
+            // limit, which never reached Coveo, isn't counted as a call (#2026).
+            if (!result?.quotaExceeded) {
+                ServiceCallMetricsService.recordProviderCall({ service: 'search', type: provider });
+            }
+        }
         // Both providers return `failed` with the error as their result text when
         // retries are exhausted, so the answer agent can still say the search failed.
         // Both are errors for metrics purposes — the dashboard's own note defines
         // this count as "calls that still failed after all retries".
-        if (result?.failed) {
+        if (result?.failed && !result.quotaExceeded) {
             ServiceCallMetricsService.recordError({ service: 'search', type: provider });
         }
         if (!result?.failed && cacheGeneration) {
@@ -81,8 +89,8 @@ async function performSearch(query, lang, searchService = 'canadaca', chatId = '
     }
 }
 
-// Each provider is the other's fallback, so a failed search (an outage or a
-// throttle) still gets results. Google search is
+// Each provider is the other's fallback, so a failed search (an outage, a
+// throttle, or the Canada.ca daily limit) still gets results. Google search is
 // deprecated on January 1; Google Cloud Vertex AI Search is planned to take its place here.
 const FALLBACK_PROVIDER = { canadaca: 'google', google: 'canadaca' };
 
@@ -111,7 +119,11 @@ async function searchWithFailover(query, lang, searchService, chatId) {
     if (!result?.failed) return result;
 
     const fallback = FALLBACK_PROVIDER[primary];
-    ServerLoggingService.warn('Search failed; trying the other provider.', chatId, { primary, fallback });
+    ServerLoggingService.warn('Search failed; trying the other provider.', chatId, {
+        primary,
+        fallback,
+        quotaExceeded: Boolean(result.quotaExceeded),
+    });
     return trySearch(query, lang, fallback, chatId);
 }
 

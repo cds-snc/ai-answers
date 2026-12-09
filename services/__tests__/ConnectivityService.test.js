@@ -2,9 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SettingsService } from '../SettingsService.js';
 import { testAzureOpenAI, testCanadaCaSearch, testDocumentDB, testGoogleSearch, testSearchProviders } from '../ConnectivityService.js';
 
-const { googleListMock } = vi.hoisted(() => ({ googleListMock: vi.fn() }));
+const { tryConsumeMock, googleListMock } = vi.hoisted(() => ({ tryConsumeMock: vi.fn(), googleListMock: vi.fn() }));
 vi.mock('googleapis', () => ({
   google: { customsearch: () => ({ cse: { list: googleListMock } }) },
+}));
+vi.mock('../CoveoQuotaService.js', () => ({
+  __esModule: true,
+  default: { tryConsume: tryConsumeMock },
 }));
 
 let originalCache = {};
@@ -82,6 +86,7 @@ describe('Canada.ca search connectivity probe', () => {
     vi.stubEnv('CANADA_CA_SEARCH_API_KEY', 'test-api-key');
     vi.stubEnv('USER_AGENT', 'test-agent');
     vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => new AbortController().signal);
+    tryConsumeMock.mockReset().mockResolvedValue(true);
   });
 
   afterEach(() => {
@@ -159,6 +164,17 @@ describe('Canada.ca search connectivity probe', () => {
       configured: true,
     });
   });
+
+  it('skips the probe with a warning, not an error, once the daily limit is reached (#2026)', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    tryConsumeMock.mockResolvedValue(false);
+
+    const result = await testCanadaCaSearch();
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ service: 'Canada.ca search', status: 'warning', configured: true });
+  });
 });
 
 describe('health monitor search probe', () => {
@@ -171,6 +187,7 @@ describe('health monitor search probe', () => {
     vi.stubEnv('CANADA_CA_SEARCH_API_KEY', 'test-api-key');
     vi.stubEnv('GOOGLE_API_KEY', 'google-key');
     vi.stubEnv('GOOGLE_SEARCH_ENGINE_ID', 'engine-id');
+    tryConsumeMock.mockReset().mockResolvedValue(true);
     googleListMock.mockReset().mockResolvedValue({ data: { items: [] } });
   });
 
@@ -178,6 +195,11 @@ describe('health monitor search probe', () => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   });
+
+  const googleNotConfigured = () => {
+    vi.stubEnv('GOOGLE_API_KEY', '');
+    vi.stubEnv('GOOGLE_SEARCH_ENGINE_ID', '');
+  };
 
   it('reports search connected while Canada.ca is down but Google works, so auto-disable does not fire', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(coveoDown));
@@ -204,10 +226,17 @@ describe('health monitor search probe', () => {
   });
 
   it('leaves out a provider that is not configured (Google after January 1)', async () => {
-    vi.stubEnv('GOOGLE_API_KEY', '');
-    vi.stubEnv('GOOGLE_SEARCH_ENGINE_ID', '');
+    googleNotConfigured();
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(coveoDown));
 
     expect(await testSearchProviders()).toMatchObject({ service: 'Canada.ca search', status: 'error' });
+  });
+
+  it('does not report an error while the only configured provider is at its daily limit', async () => {
+    googleNotConfigured();
+    vi.stubGlobal('fetch', vi.fn());
+    tryConsumeMock.mockResolvedValue(false);
+
+    expect((await testSearchProviders()).status).toBe('warning');
   });
 });
