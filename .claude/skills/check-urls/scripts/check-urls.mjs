@@ -188,7 +188,8 @@ await Promise.all(Array.from({ length: Math.min(concurrency, toCheck.length) }, 
 // --- report
 const broken = results.filter((r) => r.kind === 'broken').sort((a, b) => a.url.localeCompare(b.url));
 const redirects = results.filter((r) => r.kind === 'redirect').sort((a, b) => a.url.localeCompare(b.url));
-const langSwitches = results.filter((r) => r.languageSwitch).sort((a, b) => a.url.localeCompare(b.url));
+// Passing URLs are only counted, never listed: the report is for what needs fixing.
+const langSwitches = results.filter((r) => r.languageSwitch);
 const where = (url) => found.get(url).map((l) => `\`${l.file}:${l.line}\``).join(', ');
 
 const out = [];
@@ -210,9 +211,6 @@ for (const r of redirects) {
   if (r.via) out.push(`  - Language switch to ${r.via}, which then redirects`);
   out.push(`  - ${r.status} → ${r.target}`, `  - Found in: ${where(r.url)}`);
 }
-out.push('', '## Language switches', '');
-if (!langSwitches.length) out.push('None.');
-for (const r of langSwitches) out.push(`- ${r.url} → ${r.languageSwitch}`);
 const report = out.join('\n') + '\n';
 
 if (output) {
