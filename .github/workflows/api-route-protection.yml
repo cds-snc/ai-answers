@@ -26,12 +26,15 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
 
-      # onnxruntime-node (via @huggingface/transformers) downloads optional CUDA
-      # binaries on Linux x64 during install. Same skip as the Dockerfiles.
+      # No dependency install scripts: the test doesn't need any, and skipping
+      # them means no package code runs at install and nothing is downloaded
+      # outside the lockfile (onnxruntime-node fetches CUDA binaries otherwise).
       - name: Install dependencies
-        run: npm ci
-        env:
-          ONNXRUNTIME_NODE_INSTALL_CUDA: skip
+        run: npm ci --ignore-scripts
 
       - name: Run the API route protection test
         run: npx vitest run server/__tests__/apiRouteProtection.test.js
+        env:
+          # test/setup.js otherwise downloads and starts an in-memory MongoDB.
+          # This test stubs the database, so it doesn't need one.
+          SKIP_MONGO_SETUP: 'true'
