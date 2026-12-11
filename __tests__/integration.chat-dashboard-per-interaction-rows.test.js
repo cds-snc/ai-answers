@@ -100,6 +100,29 @@ describe('Integration: chat-dashboard per-interaction rows', () => {
         expect(rows.every((r) => r.department === 'IRCC')).toBe(true);
     });
 
+    it('accepts a valid cursor lastId and rejects one that is not an ObjectId', async () => {
+        const valid = {
+            status: vi.fn().mockReturnThis(),
+            json: vi.fn(),
+        };
+        await handler({
+            method: 'GET',
+            query: { ...dateRange, lastId: '64fec1000000000000000001' },
+        }, valid);
+        expect(valid.status).toHaveBeenCalledWith(200);
+
+        const invalid = {
+            status: vi.fn().mockReturnThis(),
+            json: vi.fn(),
+        };
+        await handler({
+            method: 'GET',
+            query: { ...dateRange, lastId: 'not-an-id' },
+        }, invalid);
+        expect(invalid.status).toHaveBeenCalledWith(400);
+        expect(invalid.json).toHaveBeenCalledWith({ error: 'Invalid lastId' });
+    });
+
     it('returns one row per interaction, all sharing the chat\'s chatId, when unfiltered', async () => {
         const body = await callHandler({});
         const rows = body.data.filter((r) => r.chatId === 'multi-dept-chat');

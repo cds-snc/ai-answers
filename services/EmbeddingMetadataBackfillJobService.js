@@ -120,7 +120,7 @@ export class EmbeddingMetadataBackfillJobService {
           },
           $unset: { leaseOwner: 1, leaseUntil: 1 },
         },
-        { new: true }
+        { returnDocument: 'after' }
       );
     } else if (resumeJobId) {
       job = await this.JobModel.findOneAndUpdate(
@@ -135,7 +135,7 @@ export class EmbeddingMetadataBackfillJobService {
             delayMs,
           },
         },
-        { new: true }
+        { returnDocument: 'after' }
       );
     }
 
@@ -165,13 +165,13 @@ export class EmbeddingMetadataBackfillJobService {
     let job = await this.JobModel.findOneAndUpdate(
       { ...baseFilter, status: 'queued' },
       { $set: { status: 'stopped', completedAt: new Date() } },
-      { new: true, sort: { createdAt: -1 } }
+      { returnDocument: 'after', sort: { createdAt: -1 } }
     );
     if (!job) {
       job = await this.JobModel.findOneAndUpdate(
         { ...baseFilter, status: 'running' },
         { $set: { status: 'stopping' } },
-        { new: true, sort: { createdAt: -1 } }
+        { returnDocument: 'after', sort: { createdAt: -1 } }
       );
     }
     return serializeJob(job);
@@ -210,7 +210,7 @@ export class EmbeddingMetadataBackfillJobService {
           startedAt: now,
         },
       },
-      { new: true }
+      { returnDocument: 'after' }
     );
   }
 
@@ -260,7 +260,7 @@ export class EmbeddingMetadataBackfillJobService {
             status: { $in: ['running', 'stopping'] },
           },
           update,
-          { new: true }
+          { returnDocument: 'after' }
         );
         if (!job) return;
         if (job.status === 'stopping') {

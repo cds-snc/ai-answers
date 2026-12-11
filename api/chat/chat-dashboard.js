@@ -134,7 +134,7 @@ async function chatDashboardHandler(req, res) {
     let lastId = null;
     if (!isDataTablesMode && lastIdParam) {
       try {
-        lastId = mongoose.Types.ObjectId(lastIdParam);
+        lastId = new mongoose.Types.ObjectId(lastIdParam);
         initialMatch._id = { $lt: lastId };
       } catch (err) {
         return res.status(400).json({ error: 'Invalid lastId' });

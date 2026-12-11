@@ -377,7 +377,7 @@ async function tryQAMatchHighScoreFallback(interaction, chatId, sourceEmbedding,
             await Interaction.findByIdAndUpdate(
                 interaction._id,
                 { autoEval: savedEval._id },
-                { new: true }
+                { returnDocument: 'after' }
             );
             stageRecorder?.(EvaluationStages.FALLBACK_QA_HIGH, 'success', 'fallback_match_applied', 'QA high score fallback evaluation created', {
                 evaluationId: savedEval._id.toString(),
@@ -1001,7 +1001,7 @@ async function createEvaluation(interaction, sentenceMatches, chatId, bestCitati
     await Interaction.findByIdAndUpdate(
         interaction._id,
         { autoEval: savedEval._id },
-        { new: true }
+        { returnDocument: 'after' }
     );
     ServerLoggingService.info('Created evaluation with matched sentence feedback (worker)', chatId, {
         evaluationId: savedEval._id,
@@ -1121,7 +1121,7 @@ async function createNoMatchEvaluation(interaction, chatId, reason, stageTimelin
     await Interaction.findByIdAndUpdate(
         interaction._id,
         { autoEval: savedEval._id },
-        { new: true }
+        { returnDocument: 'after' }
     );
 
     ServerLoggingService.info(`Created no-match evaluation record (worker) - ${noMatchReasonType}: ${noMatchReasonMsg}`, chatId, {
