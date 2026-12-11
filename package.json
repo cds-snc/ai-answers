@@ -77,7 +77,7 @@
     "jsonwebtoken": "^9.0.2",
     "lucide-react": "^0.454.0",
     "moment": "^2.31.0",
-    "mongodb": "~7.9.1",
+    "mongodb": "7.9.1",
     "mongoose": "9.13.4",
     "nodemon": "^3.1.11",
     "notifications-node-client": "^8.2.1",
