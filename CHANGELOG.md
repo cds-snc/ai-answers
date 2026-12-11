@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.218.4](https://github.com/cds-snc/ai-answers/compare/v1.218.3...v1.218.4) (2026-12-11)
+
+
+### Miscellaneous Chores
+
+* remove unused MetricsService.calculateMetrics ([a7aa5c4](https://github.com/cds-snc/ai-answers/commit/a7aa5c4a425a94cd5b7e14b238e4a9367ab3c8ab))
+
+
+### Code Refactoring
+
+* remove unused MetricsService.calculateMetrics ([a1abacc](https://github.com/cds-snc/ai-answers/commit/a1abacc362ed852cb6ebf258e591174ed9e675e9))
+
 ## [1.218.3](https://github.com/cds-snc/ai-answers/compare/v1.218.2...v1.218.3) (2026-12-09)
 
 
