@@ -456,4 +456,29 @@ describe('SystemHealthMonitor', () => {
       expect.any(Error)
     );
   });
+
+  it('sends the Coveo daily limit alert with the error template (#2026)', async () => {
+    const { monitor, notifyService } = createMonitor();
+
+    const sent = await monitor.sendCoveoDailyLimitAlert({ limit: 10000 });
+
+    expect(sent).toBe(true);
+    expect(notifyService.sendEmail).toHaveBeenCalledWith(expect.objectContaining({
+      email: 'ops@example.com',
+      templateId: 'tpl-error',
+      personalisation: expect.objectContaining({
+        service: 'canada-ca-search-daily-limit',
+        count: '10000',
+        interval: '86400',
+      }),
+    }));
+  });
+
+  it('skips the Coveo daily limit alert when there is no error template', async () => {
+    const { monitor, settingsService, notifyService } = createMonitor();
+    settingsService.cache['systemHealth.errorTemplateId'] = '';
+
+    await expect(monitor.sendCoveoDailyLimitAlert({ limit: 10000 })).resolves.toBe(false);
+    expect(notifyService.sendEmail).not.toHaveBeenCalled();
+  });
 });

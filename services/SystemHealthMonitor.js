@@ -538,6 +538,39 @@ class SystemHealthMonitor {
     }
   }
 
+  // Issue #2026: today's Canada.ca (Coveo) request quota is used up, so every
+  // search goes to the other provider until midnight UTC. Same recipients and
+  // error template as the anonymous budget alert. CoveoQuotaService calls this
+  // once a day, from the request that uses the last unit.
+  async sendCoveoDailyLimitAlert({ limit }, config = this.getHealthConfig()) {
+    if (!config.alertRecipients.length || !config.errorTemplateId) return false;
+
+    const payload = {
+      templateId: config.errorTemplateId,
+      reference: `coveo-daily-limit-${Date.now()}`,
+      personalisation: {
+        environment: getRuntimeEnvironment(),
+        service: 'canada-ca-search-daily-limit',
+        serviceName: 'AI Answers',
+        cause: 'canada-ca-search-daily-limit',
+        count: String(limit),
+        interval: String(24 * 60 * 60),
+        errorMessage: `All ${limit} Canada.ca search requests allowed today have been used. Until midnight UTC, searches go to the other search provider instead. If that provider also fails, questions are not answered. Raise search.canadaca.dailyLimit to send searches to Canada.ca again.`,
+      },
+    };
+
+    try {
+      await Promise.all(config.alertRecipients.map((email) => this.notifyService.sendEmail({
+        ...payload,
+        email,
+      })));
+      return true;
+    } catch (error) {
+      await this.loggingService.error('Coveo daily limit alert email failed', 'system', error);
+      return false;
+    }
+  }
+
   start() {
     if (this.timer) return;
     this.stopped = false;

@@ -41,16 +41,24 @@ async function performSearch(query, lang, searchService = 'canadaca', chatId = '
     // return the same permanent error. The tools call back here on each attempt
     // so the retry metric still gets recorded.
     try {
-        ServiceCallMetricsService.recordProviderCall({ service: 'search', type: provider });
-        const result = await searchFunction(query, lang, {
-            // Fire-and-forget — not awaited, see ServiceCallMetricsService's contract.
-            onRetry: () => ServiceCallMetricsService.recordRetry({ service: 'search', type: provider }),
-        });
+        let result;
+        try {
+            result = await searchFunction(query, lang, {
+                // Fire-and-forget — not awaited, see ServiceCallMetricsService's contract.
+                onRetry: () => ServiceCallMetricsService.recordRetry({ service: 'search', type: provider }),
+            });
+        } finally {
+            // Recorded after the call so a search refused by the Canada.ca daily
+            // limit, which never reached Coveo, isn't counted as a call (#2026).
+            if (!result?.quotaExceeded) {
+                ServiceCallMetricsService.recordProviderCall({ service: 'search', type: provider });
+            }
+        }
         // Both providers return `failed` with the error as their result text when
         // retries are exhausted, so the answer agent can still say the search failed.
         // Both are errors for metrics purposes — the dashboard's own note defines
         // this count as "calls that still failed after all retries".
-        if (result?.failed) {
+        if (result?.failed && !result.quotaExceeded) {
             ServiceCallMetricsService.recordError({ service: 'search', type: provider });
         }
         if (!result?.failed && cacheGeneration) {
@@ -81,6 +89,44 @@ async function performSearch(query, lang, searchService = 'canadaca', chatId = '
     }
 }
 
+// Each provider is the other's fallback, so a failed search (an outage, a
+// throttle, or the Canada.ca daily limit) still gets results. Google search is
+// deprecated on January 1; Google Cloud Vertex AI Search is planned to take its place here.
+const FALLBACK_PROVIDER = { canadaca: 'google', google: 'canadaca' };
+
+// Thrown when every provider failed. The question is not answered without
+// search results: the client shows the outage message instead.
+export class SearchUnavailableError extends Error {
+    constructor() {
+        super('No search provider returned results');
+        this.name = 'SearchUnavailableError';
+    }
+}
+
+// performSearch reports most failures as `failed: true`, but can also throw;
+// both mean "try the other provider".
+async function trySearch(query, lang, provider, chatId) {
+    try {
+        return await performSearch(query, lang, provider, chatId);
+    } catch (error) {
+        return { failed: true, provider, results: `Search failed: ${error?.message || error}` };
+    }
+}
+
+async function searchWithFailover(query, lang, searchService, chatId) {
+    const primary = searchService.toLowerCase() === 'google' ? 'google' : 'canadaca';
+    const result = await trySearch(query, lang, primary, chatId);
+    if (!result?.failed) return result;
+
+    const fallback = FALLBACK_PROVIDER[primary];
+    ServerLoggingService.warn('Search failed; trying the other provider.', chatId, {
+        primary,
+        fallback,
+        quotaExceeded: Boolean(result.quotaExceeded),
+    });
+    return trySearch(query, lang, fallback, chatId);
+}
+
 function countSearchResults(resultsString) {
     if (!resultsString || resultsString === 'No results found.') return 0;
     // Coveo results use "Summary:", Google results use "Title:"
@@ -106,16 +152,19 @@ export const SearchContextService = {
         const searchQuery = rewriteResult.query;
         ServerLoggingService.info('SearchContextAgent rewrite result:', chatId, { pageLanguage, ...rewriteResult });
 
-        let searchResults = await performSearch(searchQuery, lang, searchService, chatId);
+        let searchResults = await searchWithFailover(searchQuery, lang, searchService, chatId);
         ServerLoggingService.debug('Search results:', chatId, searchResults);
+        if (searchResults?.failed) {
+            ServerLoggingService.error('Every search provider failed; question not answered.', chatId, {
+                searchService,
+            });
+            throw new SearchUnavailableError();
+        }
 
         // Retry with a simplified query if search returned 0 or 1 results.
-        // A failed search is excluded: its result text ("Search failed: ...")
-        // counts as 0, which would otherwise spend an LLM rewrite plus a second
-        // full search on an outage that is certain to fail again — and record a
-        // second error for the same outage.
+        // (A failed search never gets here: it threw above.)
         const resultCount = countSearchResults(searchResults?.results);
-        if (!searchResults?.failed && resultCount <= 1) {
+        if (resultCount <= 1) {
             try {
                 ServerLoggingService.info('Search returned too few results, retrying with simplified query', chatId, {
                     failedQuery: searchQuery,
@@ -133,7 +182,7 @@ export const SearchContextService = {
                 const retryQuery = retryRewrite.query;
                 ServerLoggingService.info('SearchContextAgent retry rewrite result:', chatId, { retryQuery, originalFailedQuery: searchQuery });
 
-                const retryResults = await performSearch(retryQuery, lang, searchService, chatId);
+                const retryResults = await searchWithFailover(retryQuery, lang, searchService, chatId);
                 const retryCount = countSearchResults(retryResults?.results);
                 ServerLoggingService.info('Retry search results:', chatId, { retryQuery, retryResultCount: retryCount });
 

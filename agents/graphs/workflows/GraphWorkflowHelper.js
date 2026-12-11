@@ -145,7 +145,9 @@ export class GraphWorkflowHelper {
       chatId,
       message: contextResponse.message || '',
       searchResults: contextPayload.searchResults,
-      searchProvider,
+      // The provider that actually answered: a failed search falls over to the
+      // other one (SearchContextService), so it can differ from the request.
+      searchProvider: searchResult.provider || searchProvider,
       model: contextResponse.model,
       inputTokens: contextResponse.inputTokens,
       outputTokens: contextResponse.outputTokens,

@@ -394,6 +394,37 @@ verified answer is found
 - Execute search using Canada.ca or Google
 - Configurable via `searchProvider` parameter
 - Tools: `canadaCaContextSearch.js`, `googleContextSearch.js`
+- **Failover:** each provider is the other's fallback (`searchWithFailover` in
+  `SearchContextService.js`). A failed search (an outage, a Coveo 429, or the daily cap below)
+  is re-run on the other provider; the simplified-query retry fails over the same way.
+  The context records the provider that actually searched (`context.searchProvider`);
+  the chat keeps the requested one. The technical metrics dashboard's search count
+  (`api/metrics/metrics-usage.js`) reads the context's value per question.
+- **No answer without search:** when both providers fail, `search()` throws
+  `SearchUnavailableError`. The run ends with an error event and `ChatAppContainer`
+  shows the outage text as a chat message (not the outage page, so a brief outage
+  doesn't end the session). The answer agent never runs without search results.
+- **Health check:** the health monitor's search check (`testSearchProviders`) reports an
+  error only when every configured provider fails, since failover keeps chats working
+  while one is down.
+- **Canada.ca daily cap** (`search.canadaca.dailyLimit`, default 10,000, UTC days):
+  `services/CoveoQuotaService.js` takes one unit before every Coveo HTTP request,
+  retries and health probes included. It never upserts the counter, so the cap holds
+  even if the unique index on (date, service, type, event) is missing; the index
+  only prevents duplicate counters when servers race to create the day's counter.
+  Once it is used up, no request reaches Coveo: the search fails with
+  `quotaExceeded` (not counted as a Coveo call or error) and goes to Google. One alert
+  email is sent. At the cap the health probe reports a warning, not an error.
+- **Throttling:** Coveo throttles at 5 queries a second. Nothing here throttles, and a
+  429 is not retried, so a throttled search fails over too.
+- **Planned: Google → Vertex AI Search.** Google search is deprecated on January 1, 2027. It
+  will be replaced by Google Cloud Vertex AI Search
+  (https://cloud.google.com/use-cases/site-search) as the second provider (and so as Canada.ca's fallback)
+  once infrastructure support exists to set up a Vertex AI Search app. Until then, after
+  January 1 a failed Canada.ca search has no working fallback, so the user gets
+  the outage message. Swapping it in means a `vertexContextSearch.js` tool, a
+  `SEARCH_PROVIDERS` entry in `src/config/searchProviders.js`, `FALLBACK_PROVIDER` in
+  `SearchContextService.js`, and the health probe in `ConnectivityService.js`.
 
 **5c. Institution Matching**
 - Match question to a Government of Canada institution

@@ -8,6 +8,7 @@ import storageService from './Storage.js';
 import { AzureOpenAI } from 'openai';
 import { google } from 'googleapis';
 import { SettingsService } from './SettingsService.js';
+import CoveoQuotaService from './CoveoQuotaService.js';
 
 const CONNECTIVITY_TIMEOUT_MS = 10000;
 const SIMULATION_KEYS = {
@@ -322,6 +323,19 @@ async function testCanadaCaSearch() {
         };
     }
 
+    // A probe is a real Coveo request and takes daily quota (#2026). Once the
+    // quota is used up, skip it and report a warning, not an error: the
+    // health monitor auto-disables the site on errors, and Coveo itself is fine.
+    if (!(await CoveoQuotaService.tryConsume())) {
+        return {
+            service: 'Canada.ca search',
+            status: 'warning',
+            message: 'Daily Canada.ca search limit reached; probe skipped',
+            latencyMs: Date.now() - startTime,
+            configured: true,
+        };
+    }
+
     try {
         const response = await fetch(searchUri, {
             method: 'POST',
@@ -427,10 +441,16 @@ async function testGoogleSearch() {
     }
 }
 
+// The health monitor's search check. Searches fail over between providers,
+// so search is only down when no configured provider works: one
+// provider failing while the other answers must not auto-disable the site.
+// A provider that isn't configured (no keys) is left out.
 async function testSearchProviders() {
     const results = await Promise.all([testGoogleSearch(), testCanadaCaSearch()]);
-    return results.find((result) => result.status === 'error')
-        || results.find((result) => result.status === 'connected')
+    const configured = results.filter((result) => result.status !== 'not_configured');
+    return configured.find((result) => result.status === 'connected')
+        || configured.find((result) => result.status === 'error')
+        || configured[0]
         || results[0];
 }
 

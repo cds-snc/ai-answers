@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { SearchContextService } from '../SearchContextService.js';
+import { SearchContextService, SearchUnavailableError } from '../SearchContextService.js';
 import { AgentOrchestratorService } from '../../agents/AgentOrchestratorService.js';
 import { contextSearch as canadaContextSearch } from '../../agents/tools/canadaCaContextSearch.js';
 import { contextSearch as googleContextSearch } from '../../agents/tools/googleContextSearch.js';
@@ -173,7 +173,9 @@ describe('SearchContextService', () => {
 
         await SearchContextService.search({ searchService: 'google' });
 
-        expect(writeCacheMock).not.toHaveBeenCalled();
+        // Only the Canada.ca fallback's successful results are cached.
+        expect(writeCacheMock).toHaveBeenCalled();
+        expect(writeCacheMock.mock.calls.map(([input]) => input.provider)).not.toContain('google');
     });
 
     it('falls back to the provider when Redis is unavailable', async () => {
@@ -196,55 +198,81 @@ describe('SearchContextService error recording', () => {
         AgentOrchestratorService.invokeWithStrategy.mockResolvedValue({ query: 'Rewritten Query' });
     });
 
-    it('records an unexpected thrown error from the canadaca provider', async () => {
+    it('records an unexpected thrown error from the canadaca provider, then fails over to google', async () => {
         canadaContextSearch.mockRejectedValue(new Error('search down'));
+        googleContextSearch.mockResolvedValue({ results: 'Title: A', provider: 'google' });
 
-        await expect(SearchContextService.search({ chatId: 'test' })).rejects.toThrow('search down');
+        const result = await SearchContextService.search({ chatId: 'test' });
 
         expect(recordErrorMock).toHaveBeenCalledWith({ service: 'search', type: 'canadaca' });
+        expect(result).toMatchObject({ provider: 'google', results: 'Title: A' });
     });
 
     it('records a search error for the google provider', async () => {
         googleContextSearch.mockRejectedValue(new Error('search down'));
+        canadaContextSearch.mockResolvedValue({ results: 'Summary: A\nSummary: B', provider: 'canadaca' });
 
-        await expect(SearchContextService.search({ searchService: 'google' })).rejects.toThrow('search down');
+        await SearchContextService.search({ searchService: 'google' });
 
         expect(recordErrorMock).toHaveBeenCalledWith({ service: 'search', type: 'google' });
     });
 
-    // Search tools return their failure as text so the answer agent can say the
-    // search failed. The `failed` marker keeps that failure visible to the
-    // technical metrics dashboard.
-    it('records a search error when google reports a failure without throwing', async () => {
+    // Search tools return their failure as text rather than throwing. The
+    // `failed` marker keeps that failure visible to the technical metrics
+    // dashboard, and sends the search to the other provider.
+    it('records a search error when google reports a failure without throwing, and fails over to canadaca', async () => {
         googleContextSearch.mockResolvedValue({
             failed: true,
             results: 'Search failed: socket hang up',
             provider: 'google',
         });
+        canadaContextSearch.mockResolvedValue({ results: 'Summary: A\nSummary: B', provider: 'canadaca' });
 
         const result = await SearchContextService.search({ searchService: 'google' });
 
         expect(recordErrorMock).toHaveBeenCalledWith({ service: 'search', type: 'google' });
-        // Still returned, not thrown — the agent keeps its "search failed" text.
-        expect(result.results).toContain('Search failed:');
+        expect(result).toMatchObject({ provider: 'canadaca', results: 'Summary: A\nSummary: B' });
     });
 
-    // search() re-runs the whole rewrite-and-search when a result looks sparse.
-    // Without the `failed` guard, an outage costs a second LLM rewrite plus a
-    // second doomed search and records the error twice.
-    it('does not re-search or double-count when google reports a failure', async () => {
-        googleContextSearch.mockResolvedValue({
-            failed: true,
-            results: 'Search failed: socket hang up',
-            provider: 'google',
-        });
+    // A question is never answered without search results: when both providers
+    // fail, search() throws and the client shows the outage page. Neither the
+    // simplified-query retry nor a second error count happens for the outage.
+    it('throws SearchUnavailableError, without a retry rewrite, when both providers fail', async () => {
+        googleContextSearch.mockResolvedValue({ failed: true, results: 'Search failed: socket hang up', provider: 'google' });
+        canadaContextSearch.mockResolvedValue({ failed: true, results: 'Search failed: 503', provider: 'canadaca' });
 
-        await SearchContextService.search({ searchService: 'google' });
+        await expect(SearchContextService.search({ searchService: 'google' })).rejects.toBeInstanceOf(SearchUnavailableError);
 
         expect(googleContextSearch).toHaveBeenCalledTimes(1);
-        expect(recordErrorMock).toHaveBeenCalledTimes(1);
-        // The rewrite agent runs once for the initial query, never for a retry.
+        expect(canadaContextSearch).toHaveBeenCalledTimes(1);
+        expect(recordErrorMock).toHaveBeenCalledTimes(2);
         expect(AgentOrchestratorService.invokeWithStrategy).toHaveBeenCalledTimes(1);
+    });
+
+    it('sends the search to google, with no Coveo error counted, once the Canada.ca daily limit is reached', async () => {
+        canadaContextSearch.mockResolvedValue({ failed: true, quotaExceeded: true, results: 'Search failed: limit', provider: 'canadaca' });
+        googleContextSearch.mockResolvedValue({ results: 'Title: A\nTitle: B', provider: 'google' });
+
+        const result = await SearchContextService.search({ searchService: 'canadaca' });
+
+        expect(result).toMatchObject({ provider: 'google', results: 'Title: A\nTitle: B' });
+        expect(recordErrorMock).not.toHaveBeenCalled();
+        // No request reached Coveo, so no Canada.ca call is counted either.
+        expect(recordProviderCallMock).not.toHaveBeenCalledWith({ service: 'search', type: 'canadaca' });
+        expect(recordProviderCallMock).toHaveBeenCalledWith({ service: 'search', type: 'google' });
+    });
+
+    it('uses the fallback provider for the simplified-query retry too', async () => {
+        canadaContextSearch
+            .mockResolvedValueOnce({ results: 'No results found.', provider: 'canadaca' })
+            .mockResolvedValueOnce({ failed: true, results: 'Search failed: 503', provider: 'canadaca' });
+        googleContextSearch.mockResolvedValue({ results: 'Title: A\nTitle: B', provider: 'google' });
+
+        const result = await SearchContextService.search({ searchService: 'canadaca' });
+
+        expect(canadaContextSearch).toHaveBeenCalledTimes(2);
+        expect(googleContextSearch).toHaveBeenCalledTimes(1);
+        expect(result).toMatchObject({ provider: 'google', results: 'Title: A\nTitle: B' });
     });
 
     it('does not record an error for a successful search result', async () => {

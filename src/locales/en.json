@@ -1385,6 +1385,11 @@
     "defaultSearchProvider": {
       "label": "Default public chat search provider"
     },
+    "canadaCaDailyLimit": {
+      "label": "Canada.ca search daily request limit",
+      "description": "Counts every request sent to Canada.ca search, including retries and health checks. When the limit is reached, searches use the other search provider until midnight UTC.",
+      "usedToday": "Used today: {used}."
+    },
     "searchContextCache": {
       "title": "Search results cache",
       "enabledLabel": "Cache search results",

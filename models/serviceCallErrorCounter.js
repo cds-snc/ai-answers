@@ -14,7 +14,9 @@ const serviceCallErrorCounterSchema = new mongoose.Schema({
   type: { type: String, required: true },
   // 'error' = the call ultimately failed after all retries; 'retry' = one retry
   // attempt; cache lookup outcomes and outbound calls supply rate denominators.
-  event: { type: String, required: true, enum: ['error', 'retry', 'cacheHit', 'cacheMiss', 'providerCall'] },
+  // 'request' = every HTTP request sent to Coveo, retries and health probes
+  // included; the daily quota count (services/CoveoQuotaService.js).
+  event: { type: String, required: true, enum: ['error', 'retry', 'cacheHit', 'cacheMiss', 'providerCall', 'request'] },
   count: { type: Number, required: true, default: 0 },
 }, {
   timestamps: true,

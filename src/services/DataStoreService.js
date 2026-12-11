@@ -178,6 +178,13 @@ class DataStoreService {
     }
   }
 
+  // Today's Canada.ca (Coveo) request count and daily limit: { used, limit }.
+  static async getSearchUsage() {
+    const response = await AuthService.fetch(getApiUrl('setting-search-usage'));
+    if (!response.ok) throw new Error('Failed to get search usage');
+    return response.json();
+  }
+
   static async getSettingsAudit({ limit = 50, skip = 0, search = '' } = {}) {
     try {
       const params = new URLSearchParams({ limit: String(limit), skip: String(skip) });

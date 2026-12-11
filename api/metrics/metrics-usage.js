@@ -39,7 +39,20 @@ function getBasePipelineStages(dateFilter, extraFilters = [], departmentFilter =
             $project: {
                 chatId: 1,
                 createdAt: 1,
-                searchProvider: 1,
+                // The provider that actually searched for this question. A failed
+                // search falls over to the other provider (SearchContextService),
+                // so the chat's requested provider can differ. Context rows from
+                // before failover hold the requested provider, which was then
+                // always the one used; the chat's value covers a missing field.
+                // Built from operators this file already uses, all supported
+                // by DocumentDB.
+                searchProvider: {
+                    $cond: [
+                        { $gt: [{ $ifNull: [{ $arrayElemAt: ['$ctx.searchProvider', 0] }, ''] }, ''] },
+                        { $arrayElemAt: ['$ctx.searchProvider', 0] },
+                        '$searchProvider'
+                    ]
+                },
                 pageLanguage: 1,
                 department: { $arrayElemAt: ['$ctx.department', 0] },
                 // Eval-informed rate: only questions answered by the
