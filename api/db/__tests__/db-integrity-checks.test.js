@@ -1,15 +1,18 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+import util from 'util';
 import mongoose from 'mongoose';
 import handler from '../db-integrity-checks.js';
 import dbConnect from '../db-connect.js';
+import { sessionLogId } from '../../../middleware/session-log-id.js';
 import { Interaction } from '../../../models/interaction.js';
 import { Question } from '../../../models/question.js';
 import { Answer } from '../../../models/answer.js';
 import { Context } from '../../../models/context.js';
+import { SessionState } from '../../../models/sessionState.js';
 
-function createReq(query) {
+function createReq(query, method = 'GET') {
   return {
-    method: 'GET',
+    method,
     query,
     path: '/api/db-integrity-checks',
     user: { role: 'admin', userId: 'admin-test' },
@@ -81,6 +84,65 @@ describe('db-integrity-checks interactionMissingChildren', () => {
       await Question.deleteMany({ _id: question._id });
       await Answer.deleteMany({ _id: answer._id });
       await Context.deleteMany({ _id: context._id });
+    }
+  });
+});
+
+describe('db-integrity-checks duplicateKeys', () => {
+  const rawSessionId = 'raw-sid-9f8e7d6c5b4a3f2e1d0c';
+
+  async function insertDuplicateSessions() {
+    await dbConnect();
+    await SessionState.init();
+    const indexes = await SessionState.collection.indexes();
+    const sessionIndex = indexes.find((idx) => idx.key && idx.key.sessionId === 1);
+    if (sessionIndex) await SessionState.collection.dropIndex(sessionIndex.name);
+    await SessionState.collection.insertMany([
+      { sessionId: rawSessionId, status: 'active', chatIds: [], createdAt: new Date(1), lastSeen: new Date(1) },
+      { sessionId: rawSessionId, status: 'active', chatIds: [], createdAt: new Date(2), lastSeen: new Date(2) },
+    ]);
+  }
+
+  async function cleanup() {
+    await SessionState.deleteMany({ sessionId: rawSessionId });
+    await SessionState.syncIndexes();
+  }
+
+  it('does not return the raw session ID in duplicate samples', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await insertDuplicateSessions();
+    try {
+      const res = await runGet({ check: 'duplicateKeys', limit: '10' });
+      const body = JSON.stringify(res.payload);
+
+      expect(res.statusCode).toBe(200);
+      expect(body).not.toContain(rawSessionId);
+      expect(body).toContain(sessionLogId(rawSessionId));
+      expect(body).toContain('SessionState sessionId');
+      expect(util.inspect(error.mock.calls, { depth: Infinity })).not.toContain(rawSessionId);
+    } finally {
+      error.mockRestore();
+      await cleanup();
+    }
+  });
+
+  it('does not return the raw session ID when reporting removed duplicates', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await insertDuplicateSessions();
+    try {
+      const res = createRes();
+      await handler(createReq({ action: 'removeDuplicates' }, 'DELETE'), res);
+      const body = JSON.stringify(res.payload);
+
+      expect(res.statusCode).toBe(200);
+      expect(res.payload.deletedCount).toBeGreaterThanOrEqual(1);
+      expect(res.payload.details.join('\n')).toContain(`SessionState sessionId: "${sessionLogId(rawSessionId)}"`);
+      expect(body).not.toContain(rawSessionId);
+      expect(body).toContain(sessionLogId(rawSessionId));
+      expect(util.inspect(error.mock.calls, { depth: Infinity })).not.toContain(rawSessionId);
+    } finally {
+      error.mockRestore();
+      await cleanup();
     }
   });
 });

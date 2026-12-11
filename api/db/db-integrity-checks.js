@@ -1,6 +1,14 @@
 import dbConnect from './db-connect.js';
 import { authMiddleware, adminMiddleware, withProtection } from '../../middleware/auth.js';
+import { errorLogFields, sessionLogId } from '../../middleware/session-log-id.js';
 import mongoose from 'mongoose';
+
+// The grouped SessionState value is the session ID. The check still names the
+// row, using the same label as the logs. Email and setting keys stay as stored.
+function duplicateSampleValue(field, value) {
+  if (field === 'sessionId') return sessionLogId(value);
+  return value;
+}
 
 async function countOrphanCitations(limit = 0) {
   const Citation = mongoose.models.Citation;
@@ -553,7 +561,7 @@ async function countDuplicateKeys(limit = 0) {
     for (const g of groups) {
       totalCount++;
       // Format sample as a string for easy display in the existing UI
-      allSamples.push(`${m.label}: "${g._id}" (Count: ${g.count})`);
+      allSamples.push(`${m.label}: "${duplicateSampleValue(m.field, g._id)}" (Count: ${g.count})`);
     }
   }
 
@@ -602,7 +610,7 @@ async function removeDuplicateKeys() {
       if (idsToDelete.length > 0) {
         await Model.deleteMany({ _id: { $in: idsToDelete } });
         totalDeleted += idsToDelete.length;
-        details.push(`${m.label}: "${g._id}" - deleted ${idsToDelete.length} duplicates`);
+        details.push(`${m.label}: "${duplicateSampleValue(m.field, g._id)}" - deleted ${idsToDelete.length} duplicates`);
       }
     }
   }
@@ -626,7 +634,7 @@ async function databaseIntegrityHandler(req, res) {
       }
       return res.status(400).json({ message: 'Unknown action' });
     } catch (error) {
-      console.error('Remove duplicates error:', error);
+      console.error('Remove duplicates error:', errorLogFields(error));
       return res.status(500).json({ message: 'Remove duplicates failed', error: error.message });
     }
   }
@@ -734,7 +742,7 @@ async function databaseIntegrityHandler(req, res) {
         return res.status(400).json({ message: 'Unknown or missing check param' });
     }
   } catch (error) {
-    console.error('Integrity checks error:', error);
+    console.error('Integrity checks error:', errorLogFields(error));
     return res.status(500).json({ message: 'Integrity check failed', error: error.message });
   }
 }
