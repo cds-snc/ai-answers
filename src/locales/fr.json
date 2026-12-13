@@ -1385,6 +1385,11 @@
     "defaultSearchProvider": {
       "label": "Fournisseur de recherche par défaut du clavardage public"
     },
+    "canadaCaDailyLimit": {
+      "label": "Limite quotidienne de requêtes à la recherche Canada.ca",
+      "description": "Compte chaque requête envoyée à la recherche Canada.ca, y compris les nouvelles tentatives et les vérifications de l’état du système. Lorsque la limite est atteinte, les recherches utilisent l’autre fournisseur de recherche jusqu’à minuit UTC.",
+      "usedToday": "Utilisées aujourd’hui : {used}."
+    },
     "searchContextCache": {
       "title": "Cache des résultats de recherche",
       "enabledLabel": "Mettre en cache les résultats de recherche",
