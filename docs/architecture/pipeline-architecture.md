@@ -407,7 +407,7 @@ verified answer is found
 - **Health check:** the health monitor's search check (`testSearchProviders`) reports an
   error only when every configured provider fails, since failover keeps chats working
   while one is down. Timing comes from Settings: `systemHealth.intervalMinutes` and
-  `systemHealth.failureWindowMinutes` are minutes (defaults 1 and 5);
+  `systemHealth.failureWindowMinutes` are minutes (defaults 30 and 5);
   `systemHealth.fastIntervalSeconds`, used after a failure, is seconds (default 30).
 - **Throttling:** Coveo throttles at 5 queries a second. Nothing here throttles, and a
   429 is not retried, so a throttled search fails over too.

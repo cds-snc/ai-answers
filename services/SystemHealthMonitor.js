@@ -22,7 +22,7 @@ import {
  */
 const DEFAULT_THRESHOLD = 5;
 const DEFAULT_WINDOW_MINUTES = 5;
-const DEFAULT_INTERVAL_MINUTES = 1;
+const DEFAULT_INTERVAL_MINUTES = 30;
 const DEFAULT_FAST_INTERVAL_SECONDS = 30;
 const MS_PER_MINUTE = 60_000;
 // Longest wait between checks while the site is unavailable. Also keeps the delay under

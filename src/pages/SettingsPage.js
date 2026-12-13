@@ -91,7 +91,7 @@ const SETTINGS_LOAD_DEFAULTS = {
   'systemHealth.errorTemplateId': '',
   'systemHealth.failureThreshold': '5',
   'systemHealth.failureWindowMinutes': '5',
-  'systemHealth.intervalMinutes': '1',
+  'systemHealth.intervalMinutes': '30',
   'systemHealth.fastIntervalSeconds': '30',
   'systemHealth.alertRecipients': '',
   'systemHealth.alertTemplateId': '',
@@ -283,7 +283,7 @@ const SettingsPage = ({ lang = 'en' }) => {
   const [healthErrorTemplateId, setHealthErrorTemplateId] = useState('');
   const [healthFailureThreshold, setHealthFailureThreshold] = useState(5);
   const [healthFailureWindowMinutes, setHealthFailureWindowMinutes] = useState(5);
-  const [healthIntervalMinutes, setHealthIntervalMinutes] = useState(1);
+  const [healthIntervalMinutes, setHealthIntervalMinutes] = useState(30);
   const [healthFastIntervalSeconds, setHealthFastIntervalSeconds] = useState(30);
   const [healthAlertRecipients, setHealthAlertRecipients] = useState('');
   const [healthAlertTemplateId, setHealthAlertTemplateId] = useState('');

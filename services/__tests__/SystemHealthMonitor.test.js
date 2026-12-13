@@ -265,11 +265,11 @@ describe('SystemHealthMonitor', () => {
     }));
   });
 
-  it('defaults to a 1-minute check interval and a 5-minute failure window when nothing is saved', () => {
+  it('defaults to a 30-minute check interval and a 5-minute failure window when nothing is saved', () => {
     const { monitor } = createMonitor();
 
     expect(monitor.getHealthConfig()).toEqual(expect.objectContaining({
-      intervalMs: 60_000,
+      intervalMs: 30 * 60_000,
       windowMs: 5 * 60_000,
       fastIntervalMs: 30_000,
     }));

@@ -161,7 +161,7 @@ const SETTING_DEFAULTS = {
   'systemHealth.autoDisableOnError': 'true',
   'systemHealth.failureThreshold': '5',
   'systemHealth.failureWindowMinutes': '5',
-  'systemHealth.intervalMinutes': '1',
+  'systemHealth.intervalMinutes': '30',
   'systemHealth.fastIntervalSeconds': '30',
   'systemHealth.alertRecipients': '',
   'systemHealth.alertTemplateId': '',
