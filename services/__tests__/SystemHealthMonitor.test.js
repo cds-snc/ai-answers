@@ -436,6 +436,17 @@ describe('SystemHealthMonitor', () => {
     expect(monitor.getNextRunDelay({ intervalMs: 1000 })).toBe(1000);
   });
 
+  it('caps the unavailable backoff below the setTimeout limit so it never fires immediately', () => {
+    const { monitor, settingsService } = createMonitor();
+    settingsService.cache.siteStatus = 'unavailable';
+    const fourHoursMs = 240 * 60_000;
+
+    let delay = 0;
+    for (let i = 0; i < 8; i += 1) delay = monitor.getNextRunDelay({ intervalMs: fourHoursMs });
+
+    expect(delay).toBe(2 ** 31 - 1);
+  });
+
   it('emails every alert recipient with the error template when the anonymous chat budget runs out', async () => {
     const { monitor, notifyService } = createMonitor();
 
