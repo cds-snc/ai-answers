@@ -81,7 +81,7 @@ Two entry points appear on the left: "External uses" (Canada.ca, AI Answers) and
 5. **Database**: AWS DocumentDB
 6. **Sessions**: AWS ElastiCache (Redis) for user sessions
 7. **File storage**: AWS S3, private and encrypted, for server logs and cached search results
-8. **Search**: Google or Canada.ca search, based on the selected search provider
+8. **Search**: Google or Canada.ca search, based on the selected search provider. Each is the other's backup. Google search is being retired on January 1, 2027, and will be replaced by Google Cloud Vertex AI Search.
 9. **Email**: GC Notify for sign-in codes and password reset emails
 10. **Hosting**: AWS ECS with auto-scaling behind an application load balancer, in a private network, with CloudWatch monitoring
 
@@ -118,7 +118,7 @@ Three things in this flow set AI Answers apart from a general-purpose chatbot.
    - **Stage 2** (AI - Azure OpenAI GPT-4o, Canada East region): AI detects personal information that slipped through; question is then blocked (see Privacy and data protection risks).
 4. **Translation** (AI - configurable mini model): Detects language and translates to English for processing. The word-list guardrails then re-run on the English text, and for source languages other than English or French the AI personal-information check runs a second time — a threat or personal detail written in another language may only be recognizable once translated.
 5. **Instant verified answer check** (AI - vector similarity and reranking): Looks for a past question, rated 100/100 by an expert, that very closely matches the new one, and serves that verified answer directly. Only present in certain graph variants, not in the production pipeline.
-6. **Query rewrite and search** (AI - mini model): Rewrite the translated question into an optimized search query and run it against Canada.ca or Google. If the first search returns zero or one result, automatically rewrite again with a simplified query and retry; the better result set is kept.
+6. **Query rewrite and search** (AI - mini model): Rewrite the translated question into an optimized search query and run it against Canada.ca or Google. If that search fails, it runs on the other one. If both fail, the question is not answered and the user sees the outage message. If the first search returns zero or one result, automatically rewrite again with a simplified query and retry; the better result set is kept.
 7. **Context derivation** (AI - full model): Institution matching and context generation from search results; optionally loads Institution-specific scenarios.
 8. **Eval-informed answering** (embedding lookup, no language-model call): Adds up to three of the most similar expert-rated past answers from the same department to the model's instructions as examples (see Using evaluations to improve answers). In production since August 2026.
 9. **Answer generation** (AI - Configurable model): Generate response with citations using specialized tools.
@@ -212,6 +212,7 @@ Three things in this flow set AI Answers apart from a general-purpose chatbot.
 - **Automated backups**: AWS DocumentDB with automated backup systems.
 - **Failover planning**: System designed for model independence with multiple AI providers.
 - **Rate limiting**: Each anonymous visitor is limited to 20 server requests every 2 minutes and one answer at a time. At most 1,500 anonymous conversations can be active at once. All anonymous visitors together can get at most 300 answers every 10 minutes. When that limit is reached, anonymous visitors wait for the next 10 minutes and the team is alerted. Signed-in users are not affected. Admins can adjust these limits.
+- **Daily search limit**: Canada.ca search accepts a set number of requests from AI Answers each day (10,000 by default). When that limit is reached, searches use the other search provider until midnight UTC, and the team is alerted. Admins can adjust the limit.
 - **Outage setting**: Turn system off and show outage message via admin panel.
 - **Automated health monitoring**: A background monitor continuously probes the system's core dependencies (database, search, and AI model). When a dependency fails repeatedly within a short rolling window, the monitor sends an alert email to the operations team and — if auto-disable is enabled — automatically sets the site to unavailable so users see the outage message instead of failing responses. Polling speeds up while failures are being confirmed and backs off once the dependency recovers, and the site returns to available automatically when the failures clear.
 
