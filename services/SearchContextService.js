@@ -105,14 +105,20 @@ async function trySearch(query, lang, provider, chatId) {
     }
 }
 
-async function searchWithFailover(query, lang, searchService, chatId) {
+// `failedProviders` is shared across the searches for one question: a provider
+// that failed once is not called again for the simplified-query retry.
+async function searchWithFailover(query, lang, searchService, chatId, failedProviders) {
     const primary = searchService.toLowerCase() === 'google' ? 'google' : 'canadaca';
-    const result = await trySearch(query, lang, primary, chatId);
-    if (!result?.failed) return result;
+    const providers = [primary, FALLBACK_PROVIDER[primary]].filter((p) => !failedProviders.has(p));
 
-    const fallback = FALLBACK_PROVIDER[primary];
-    ServerLoggingService.warn('Search failed; trying the other provider.', chatId, { primary, fallback });
-    return trySearch(query, lang, fallback, chatId);
+    let result = { failed: true, results: 'Search failed: every provider already failed' };
+    for (const provider of providers) {
+        result = await trySearch(query, lang, provider, chatId);
+        if (!result?.failed) return result;
+        failedProviders.add(provider);
+        ServerLoggingService.warn('Search provider failed.', chatId, { provider });
+    }
+    return result;
 }
 
 function countSearchResults(resultsString) {
@@ -140,7 +146,8 @@ export const SearchContextService = {
         const searchQuery = rewriteResult.query;
         ServerLoggingService.info('SearchContextAgent rewrite result:', chatId, { pageLanguage, ...rewriteResult });
 
-        let searchResults = await searchWithFailover(searchQuery, lang, searchService, chatId);
+        const failedProviders = new Set();
+        let searchResults = await searchWithFailover(searchQuery, lang, searchService, chatId, failedProviders);
         ServerLoggingService.debug('Search results:', chatId, searchResults);
         if (searchResults?.failed) {
             ServerLoggingService.error('Every search provider failed; question not answered.', chatId, {
@@ -170,7 +177,7 @@ export const SearchContextService = {
                 const retryQuery = retryRewrite.query;
                 ServerLoggingService.info('SearchContextAgent retry rewrite result:', chatId, { retryQuery, originalFailedQuery: searchQuery });
 
-                const retryResults = await searchWithFailover(retryQuery, lang, searchService, chatId);
+                const retryResults = await searchWithFailover(retryQuery, lang, searchService, chatId, failedProviders);
                 const retryCount = countSearchResults(retryResults?.results);
                 ServerLoggingService.info('Retry search results:', chatId, { retryQuery, retryResultCount: retryCount });
 

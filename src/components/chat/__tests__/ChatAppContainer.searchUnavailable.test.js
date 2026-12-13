@@ -61,6 +61,7 @@ describe('ChatAppContainer - every search provider failed', () => {
         expect(onSessionError).not.toHaveBeenCalled();
         expect(latestProps.messages).toContainEqual(expect.objectContaining({ text: 'outage.message', sender: 'system', error: true }));
         expect(latestProps.messages.some((m) => m.text === 'homepage.chat.messages.error')).toBe(false);
+        expect(latestProps.inputText).toBe('');
     });
 
     it('still shows the generic error for other failures', async () => {

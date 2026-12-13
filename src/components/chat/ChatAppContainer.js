@@ -774,6 +774,7 @@ const ChatAppContainer = ({ lang = 'en', chatId, readOnly = false, initialMessag
                 error: true,
               }
             ]);
+            clearInput();
             setIsLoading(false);
             return;
           }

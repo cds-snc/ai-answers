@@ -235,7 +235,7 @@ describe('SearchContextService error recording', () => {
     });
 
     // A question is never answered without search results: when both providers
-    // fail, search() throws and the client shows the outage page. Neither the
+    // fail, search() throws and the client shows the outage message in the chat. Neither the
     // simplified-query retry nor a second error count happens for the outage.
     it('throws SearchUnavailableError, without a retry rewrite, when both providers fail', async () => {
         googleContextSearch.mockResolvedValue({ failed: true, results: 'Search failed: socket hang up', provider: 'google' });
@@ -259,6 +259,20 @@ describe('SearchContextService error recording', () => {
 
         expect(canadaContextSearch).toHaveBeenCalledTimes(2);
         expect(googleContextSearch).toHaveBeenCalledTimes(1);
+        expect(result).toMatchObject({ provider: 'google', results: 'Title: A\nTitle: B' });
+    });
+
+    it('does not call a provider that already failed again for the simplified-query retry', async () => {
+        canadaContextSearch.mockResolvedValue({ failed: true, results: 'Search failed: 503', provider: 'canadaca' });
+        googleContextSearch
+            .mockResolvedValueOnce({ results: 'Title: A', provider: 'google' })
+            .mockResolvedValueOnce({ results: 'Title: A\nTitle: B', provider: 'google' });
+
+        const result = await SearchContextService.search({ searchService: 'canadaca' });
+
+        expect(canadaContextSearch).toHaveBeenCalledTimes(1);
+        expect(googleContextSearch).toHaveBeenCalledTimes(2);
+        expect(recordErrorMock).toHaveBeenCalledTimes(1);
         expect(result).toMatchObject({ provider: 'google', results: 'Title: A\nTitle: B' });
     });
 
