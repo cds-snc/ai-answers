@@ -1429,8 +1429,8 @@
       "errorTemplateId": "GC Notify error template ID",
       "fastIntervalSeconds": "Fast interval (seconds)",
       "failureThreshold": "Failure threshold",
-      "failureWindowMinutes": "Failure window (seconds)",
-      "intervalMinutes": "Check interval (seconds)",
+      "failureWindowMinutes": "Failure window (minutes)",
+      "intervalMinutes": "Check interval (minutes)",
       "alertRecipients": "Alert recipients",
       "alertTemplateId": "GC Notify outage template ID"
     },

@@ -21,10 +21,12 @@ import {
  *   site is available again and the failure window has cooled off, polling returns to slow.
  */
 const DEFAULT_THRESHOLD = 5;
-const DEFAULT_WINDOW_SECONDS = 5;
-const DEFAULT_INTERVAL_SECONDS = 1;
-const DEFAULT_WINDOW_MS = DEFAULT_WINDOW_SECONDS * 1000;
-const DEFAULT_INTERVAL_MS = DEFAULT_INTERVAL_SECONDS * 1000;
+const DEFAULT_WINDOW_MINUTES = 5;
+const DEFAULT_INTERVAL_MINUTES = 1;
+const DEFAULT_FAST_INTERVAL_SECONDS = 30;
+const MS_PER_MINUTE = 60_000;
+const DEFAULT_WINDOW_MS = DEFAULT_WINDOW_MINUTES * MS_PER_MINUTE;
+const DEFAULT_INTERVAL_MS = DEFAULT_INTERVAL_MINUTES * MS_PER_MINUTE;
 const SITE_STATUS_KEY = 'siteStatus';
 const UNAVAILABLE_STATUS = 'unavailable';
 
@@ -168,17 +170,17 @@ class SystemHealthMonitor {
   }
 
   getHealthConfig() {
-    const failureWindowSeconds = parsePositiveInteger(
-      this.readSetting(HEALTH_SETTING_KEYS.failureWindowMinutes, DEFAULT_WINDOW_SECONDS),
-      DEFAULT_WINDOW_SECONDS
+    const failureWindowMinutes = parsePositiveInteger(
+      this.readSetting(HEALTH_SETTING_KEYS.failureWindowMinutes, DEFAULT_WINDOW_MINUTES),
+      DEFAULT_WINDOW_MINUTES
     );
-    const intervalSeconds = parsePositiveInteger(
-      this.readSetting(HEALTH_SETTING_KEYS.intervalMinutes, DEFAULT_INTERVAL_SECONDS),
-      DEFAULT_INTERVAL_SECONDS
+    const intervalMinutes = parsePositiveInteger(
+      this.readSetting(HEALTH_SETTING_KEYS.intervalMinutes, DEFAULT_INTERVAL_MINUTES),
+      DEFAULT_INTERVAL_MINUTES
     );
     const fastIntervalSeconds = parsePositiveInteger(
-      this.readSetting(HEALTH_SETTING_KEYS.fastIntervalSeconds, 30),
-      30
+      this.readSetting(HEALTH_SETTING_KEYS.fastIntervalSeconds, DEFAULT_FAST_INTERVAL_SECONDS),
+      DEFAULT_FAST_INTERVAL_SECONDS
     );
     const threshold = parsePositiveInteger(
       this.readSetting(HEALTH_SETTING_KEYS.failureThreshold, this.defaultThreshold),
@@ -188,10 +190,10 @@ class SystemHealthMonitor {
     return {
       enabled: this.toBoolean(this.readSetting(HEALTH_SETTING_KEYS.enabled, 'false'), false),
       threshold,
-      windowSeconds: failureWindowSeconds,
-      windowMs: failureWindowSeconds * 1000,
-      intervalSeconds,
-      intervalMs: intervalSeconds * 1000,
+      windowMinutes: failureWindowMinutes,
+      windowMs: failureWindowMinutes * MS_PER_MINUTE,
+      intervalMinutes,
+      intervalMs: intervalMinutes * MS_PER_MINUTE,
       fastIntervalSeconds,
       fastIntervalMs: fastIntervalSeconds * 1000,
       checks: {
@@ -379,8 +381,8 @@ class SystemHealthMonitor {
       newestFailureAgeSeconds: categoryFailureWindowState.newestFailureAgeSeconds,
       failureWindowRemainingSeconds: categoryFailureWindowState.failureWindowRemainingSeconds,
       threshold: config.threshold,
-      windowSeconds: config.windowSeconds,
-      intervalSeconds: config.intervalSeconds,
+      windowMinutes: config.windowMinutes,
+      intervalMinutes: config.intervalMinutes,
       fastIntervalSeconds: config.fastIntervalSeconds,
       autoDisableOnError: config.autoDisableOnError,
     });

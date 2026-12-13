@@ -137,7 +137,7 @@ describe('SystemHealthMonitor', () => {
       consoleLog.mockClear();
 
       dependencyChecks[SYSTEM_HEALTH_CATEGORY.LLM].mockResolvedValue({ status: 'connected' });
-      await monitor.runCycle(6001);
+      await monitor.runCycle(301001);
 
       const llmLog = consoleLog.mock.calls.find(([, state]) => (
         state?.category === SYSTEM_HEALTH_CATEGORY.LLM
@@ -244,11 +244,34 @@ describe('SystemHealthMonitor', () => {
     expect(notifyService.sendEmail).toHaveBeenCalledWith(expect.objectContaining({
       templateId: 'tpl-error',
       personalisation: expect.objectContaining({
-        interval: '5',
+        interval: '300',
         count: '2',
         serviceName: 'AI Answers',
         cause: SYSTEM_HEALTH_CATEGORY.LLM,
       }),
+    }));
+  });
+
+  it('reads the check interval and failure window as minutes and the fast interval as seconds', () => {
+    const { monitor, settingsService } = createMonitor();
+    settingsService.cache['systemHealth.intervalMinutes'] = '30';
+    settingsService.cache['systemHealth.failureWindowMinutes'] = '10';
+    settingsService.cache['systemHealth.fastIntervalSeconds'] = '60';
+
+    expect(monitor.getHealthConfig()).toEqual(expect.objectContaining({
+      intervalMs: 30 * 60_000,
+      windowMs: 10 * 60_000,
+      fastIntervalMs: 60_000,
+    }));
+  });
+
+  it('defaults to a 1-minute check interval and a 5-minute failure window when nothing is saved', () => {
+    const { monitor } = createMonitor();
+
+    expect(monitor.getHealthConfig()).toEqual(expect.objectContaining({
+      intervalMs: 60_000,
+      windowMs: 5 * 60_000,
+      fastIntervalMs: 30_000,
     }));
   });
 
@@ -263,10 +286,10 @@ describe('SystemHealthMonitor', () => {
     await monitor.runCycle(2000);
     expect(monitor.getNextRunDelay({ intervalMs: 1800000, fastIntervalMs: 30000 })).toBe(30000);
 
-    await monitor.runCycle(6000);
+    await monitor.runCycle(301000);
     expect(monitor.getNextRunDelay({ intervalMs: 1800000, fastIntervalMs: 30000 })).toBe(30000);
 
-    await monitor.runCycle(6001);
+    await monitor.runCycle(301001);
     expect(monitor.getNextRunDelay({ intervalMs: 1800000, fastIntervalMs: 30000 })).toBe(1800000);
   });
 
@@ -279,12 +302,12 @@ describe('SystemHealthMonitor', () => {
     await monitor.runCycle(2000);
 
     expect(notifyService.sendEmail).toHaveBeenCalledTimes(2);
-    expect(monitor.getFailureCount(SYSTEM_HEALTH_CATEGORY.LLM, 2000, 5000)).toBe(2);
+    expect(monitor.getFailureCount(SYSTEM_HEALTH_CATEGORY.LLM, 2000, 300000)).toBe(2);
 
     dependencyChecks[SYSTEM_HEALTH_CATEGORY.LLM].mockResolvedValue({ status: 'connected' });
-    await monitor.runCycle(7001);
+    await monitor.runCycle(302001);
 
-    expect(monitor.getFailureCount(SYSTEM_HEALTH_CATEGORY.LLM, 7001, 5000)).toBe(0);
+    expect(monitor.getFailureCount(SYSTEM_HEALTH_CATEGORY.LLM, 302001, 300000)).toBe(0);
     expect(monitor.getNextRunDelay({ intervalMs: 1800000, fastIntervalMs: 30000 })).toBe(1800000);
     expect(notifyService.sendEmail).toHaveBeenCalledTimes(2);
   });
@@ -360,7 +383,7 @@ describe('SystemHealthMonitor', () => {
         serviceName: 'AI Answers',
         cause: SYSTEM_HEALTH_CATEGORY.SEARCH,
         count: '2',
-        windowSeconds: '5',
+        windowSeconds: '300',
         environment: expect.any(String),
         errorMessage: expect.any(String),
       }),
