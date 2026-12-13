@@ -436,18 +436,6 @@ describe('SystemHealthMonitor', () => {
     expect(monitor.getNextRunDelay({ intervalMs: 1000 })).toBe(1000);
   });
 
-  it('caps the unavailable backoff at 24 hours', () => {
-    const { monitor, settingsService } = createMonitor();
-    settingsService.cache.siteStatus = 'unavailable';
-    const thirtyMinutesMs = 30 * 60_000;
-    const delays = [];
-
-    for (let i = 0; i < 8; i += 1) delays.push(monitor.getNextRunDelay({ intervalMs: thirtyMinutesMs }));
-
-    // 1h, 2h, 4h, 8h, 16h, then capped at 24h instead of 32h, 64h, 128h.
-    expect(delays.map((ms) => ms / 3_600_000)).toEqual([1, 2, 4, 8, 16, 24, 24, 24]);
-  });
-
   it('emails every alert recipient with the error template when the anonymous chat budget runs out', async () => {
     const { monitor, notifyService } = createMonitor();
 

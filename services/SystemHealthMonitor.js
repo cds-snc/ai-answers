@@ -25,9 +25,6 @@ const DEFAULT_WINDOW_MINUTES = 5;
 const DEFAULT_INTERVAL_MINUTES = 30;
 const DEFAULT_FAST_INTERVAL_SECONDS = 30;
 const MS_PER_MINUTE = 60_000;
-// Longest wait between checks while the site is unavailable. Also keeps the delay under
-// setTimeout's limit (~24.8 days), above which it fires after 1 ms.
-const MAX_UNAVAILABLE_BACKOFF_MS = 24 * 60 * MS_PER_MINUTE;
 const DEFAULT_WINDOW_MS = DEFAULT_WINDOW_MINUTES * MS_PER_MINUTE;
 const DEFAULT_INTERVAL_MS = DEFAULT_INTERVAL_MINUTES * MS_PER_MINUTE;
 const SITE_STATUS_KEY = 'siteStatus';
@@ -327,7 +324,7 @@ class SystemHealthMonitor {
     }
 
     this.unavailableBackoffExponent = Math.min(this.unavailableBackoffExponent + 1, 8);
-    return Math.min(baseDelay * (2 ** this.unavailableBackoffExponent), MAX_UNAVAILABLE_BACKOFF_MS);
+    return baseDelay * (2 ** this.unavailableBackoffExponent);
   }
 
   async evaluate(now = Date.now()) {
