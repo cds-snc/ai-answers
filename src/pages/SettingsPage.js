@@ -70,6 +70,11 @@ const resolveFieldError = (error, t) => {
 };
 
 
+// Plain-language steps under "How health checks work" in the Health checks
+// section. Keep in step with services/SystemHealthMonitor.js and
+// docs/architecture/system-health-monitor.md.
+const HEALTH_HOW_IT_WORKS_STEPS = ['normal', 'fast', 'incident', 'during', 'recovery', 'manual'];
+
 const SETTINGS_LOAD_DEFAULTS = {
   siteStatus: 'available',
   deploymentMode: 'CDS',
@@ -1054,6 +1059,15 @@ const SettingsPage = ({ lang = 'en' }) => {
         <div className="settings-form-width">
         <p className="mb-400">{t('settings.health.description')}</p>
 
+        <details className="mb-400">
+          <summary>{t('settings.health.howItWorks.title')}</summary>
+          <ol className="mt-200">
+            {HEALTH_HOW_IT_WORKS_STEPS.map((step) => (
+              <li key={step}>{t(`settings.health.howItWorks.${step}`)}</li>
+            ))}
+          </ol>
+        </details>
+
           {fieldErrors['systemHealth.enabled'] && (
             <FeedbackInlineError id="health-enabled-error" message={fieldErrors['systemHealth.enabled']} announce={false} />
           )}
@@ -1211,6 +1225,7 @@ const SettingsPage = ({ lang = 'en' }) => {
           className="filter-input"
           type="number"
           min="1"
+          max="1440"
           value={healthFailureWindowMinutes}
           onChange={(e) => { const v = e.target.value; setHealthFailureWindowMinutes(v); stageChange('systemHealth.failureWindowMinutes', v); }}
           onBlur={() => defaultEmptyNumberOnBlur(healthFailureWindowMinutes, setHealthFailureWindowMinutes, 'systemHealth.failureWindowMinutes')}
@@ -1229,6 +1244,7 @@ const SettingsPage = ({ lang = 'en' }) => {
           className="filter-input"
           type="number"
           min="1"
+          max="1440"
           value={healthIntervalMinutes}
           onChange={(e) => { const v = e.target.value; setHealthIntervalMinutes(v); stageChange('systemHealth.intervalMinutes', v); }}
           onBlur={() => defaultEmptyNumberOnBlur(healthIntervalMinutes, setHealthIntervalMinutes, 'systemHealth.intervalMinutes')}
@@ -1247,6 +1263,7 @@ const SettingsPage = ({ lang = 'en' }) => {
           className="filter-input"
           type="number"
           min="1"
+          max="3600"
           value={healthFastIntervalSeconds}
           onChange={(e) => { const v = e.target.value; setHealthFastIntervalSeconds(v); stageChange('systemHealth.fastIntervalSeconds', v); }}
           onBlur={() => defaultEmptyNumberOnBlur(healthFastIntervalSeconds, setHealthFastIntervalSeconds, 'systemHealth.fastIntervalSeconds')}

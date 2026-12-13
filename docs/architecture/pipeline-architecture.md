@@ -411,13 +411,15 @@ verified answer is found
   `systemHealth.failureWindowMinutes` are minutes; `systemHealth.fastIntervalSeconds`
   is seconds. Production uses an interval of 30, so there's a check every 30 minutes,
   or 48 a day per task. After a failure the monitor checks every
-  `systemHealth.fastIntervalSeconds` = 60 seconds until `systemHealth.failureWindowMinutes`
-  = 10 minutes pass without a failure. Five failures (`failureThreshold`) inside that
-  window count as an outage. While the site is unavailable, checks back off
-  exponentially from the 30-minute interval. The code defaults (a 30-minute interval,
+  `systemHealth.fastIntervalSeconds` = 60 seconds; a passing check ends that. Five
+  failures in a row (`failureThreshold`) inside the 10-minute
+  `systemHealth.failureWindowMinutes` count as an outage. During an outage it checks
+  on the fast interval for 30 minutes, then on the normal interval, and after two cycles where every check passes it sets the site
+  back to available (only if it disabled it). The code defaults (a 30-minute interval,
   a 5-minute window and a 30-second fast interval) only apply on an environment where
   the values were never saved. The monitor is also off by default
-  (`systemHealth.enabled`).
+  (`systemHealth.enabled`). Full behaviour and email contract:
+  [system-health-monitor.md](system-health-monitor.md).
 - **Canada.ca daily cap** (`search.canadaca.dailyLimit`, default 10,000, UTC days):
   `services/CoveoQuotaService.js` takes one unit before every Coveo HTTP request,
   retries and health probes included. It never upserts the counter, so the cap holds

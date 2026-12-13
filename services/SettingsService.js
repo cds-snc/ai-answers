@@ -72,7 +72,20 @@ const isPositiveWholeNumber = (value) => {
   return Number.isInteger(number) && number >= 1;
 };
 
+// Health check timing (services/SystemHealthMonitor.js). The upper bounds keep
+// every delay far below setTimeout's limit (~24.8 days), past which it fires
+// after 1 ms and the monitor would check in a tight loop.
+const wholeNumberInRange = (min, max) => (value) => {
+  const number = Number(value);
+  return Number.isInteger(number) && number >= min && number <= max
+    ? null
+    : { i18nKey: 'settings.validation.wholeNumberRange', i18nValues: { min: String(min), max: String(max) } };
+};
+
 const FIELD_VALIDATORS = {
+  'systemHealth.intervalMinutes': wholeNumberInRange(1, 1440),
+  'systemHealth.failureWindowMinutes': wholeNumberInRange(1, 1440),
+  'systemHealth.fastIntervalSeconds': wholeNumberInRange(1, 3600),
   // AIA-003: 0 or a negative would otherwise be swapped for the default without
   // a word (middleware/rate-limiter.js), and a fraction is not a count.
   'session.anonymousChatRunBudget': (value) => (
