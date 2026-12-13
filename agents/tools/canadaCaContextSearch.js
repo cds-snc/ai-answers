@@ -1,5 +1,6 @@
 import { retryOnTransientError } from '../../api/util/transient-retry.js';
 import { maskSecretValue, sanitizeErrorForLogging } from './utils/searchUtils.js';
+import CoveoQuotaService, { CoveoDailyLimitError } from '../../services/CoveoQuotaService.js';
 
 const MAX_SEARCH_ATTEMPTS = 3;
 const RETRY_BASE_DELAY_MS = 1000;
@@ -86,6 +87,11 @@ function getSourceOrganization(raw = {}) {
  * its body stream die.
  */
 async function fetchSearchResults(query, lang) {
+    // Each attempt is a real Coveo request, so each one takes quota (#2026).
+    // The error is not transient, so the retry wrapper gives up at once.
+    if (!(await CoveoQuotaService.tryConsume())) {
+        throw new CoveoDailyLimitError();
+    }
     const isFrench = lang && lang.toLowerCase().startsWith('fr');
     const { keywords, advancedQuery } = splitCoveoQuery(query);
     const searchPageUrl = isFrench
@@ -152,13 +158,17 @@ async function fetchSearchResults(query, lang) {
  * @returns {object|null} - The Coveo search results.
  */
 async function contextSearch(query, lang, { onRetry } = {}) {
+    let attempts = 0;
     try {
         console.log(`Starting search with query: ${query} at endpoint: ${process.env.CANADA_CA_SEARCH_URI}`);
 
         // A dropped socket or a 5xx gets another attempt; a 4xx or a bad API key
         // fails immediately rather than sleeping to return the same error.
         const results = await retryOnTransientError(
-            () => fetchSearchResults(query, lang),
+            () => {
+                attempts += 1;
+                return fetchSearchResults(query, lang);
+            },
             {
                 attempts: MAX_SEARCH_ATTEMPTS,
                 baseDelayMs: RETRY_BASE_DELAY_MS,
@@ -181,6 +191,10 @@ async function contextSearch(query, lang, { onRetry } = {}) {
         console.error("Error performing Canada.ca search:", sanitizeErrorForLogging(error));
         return {
             failed: true,
+            // Refused before the first attempt: no request reached Coveo, so
+            // callers don't count it as a Coveo error. A refusal on a retry
+            // follows a real Coveo failure, which still counts.
+            ...(error instanceof CoveoDailyLimitError && attempts === 1 && { quotaExceeded: true }),
             results: "Search failed: " + maskSecretValue(error.message),
             provider: "canadaca"
         };

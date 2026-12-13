@@ -1,6 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { contextSearch } from '../canadaCaContextSearch.js';
 
+const { tryConsumeMock } = vi.hoisted(() => ({ tryConsumeMock: vi.fn() }));
+vi.mock('../../../services/CoveoQuotaService.js', async (importOriginal) => ({
+    ...(await importOriginal()),
+    default: { tryConsume: tryConsumeMock },
+}));
+
 // Retry lives inside this tool now (SearchContextService no longer wraps it in
 // exponentialBackoff), so these tests are what keep a transient Coveo failure
 // from silently becoming a hard search failure.
@@ -52,6 +58,7 @@ describe('canadaCaContextSearch retry', () => {
         process.env.USER_AGENT = 'test-agent';
         fetchMock = vi.fn();
         globalThis.fetch = fetchMock;
+        tryConsumeMock.mockReset().mockResolvedValue(true);
     });
 
     afterEach(() => {
@@ -267,5 +274,36 @@ describe('canadaCaContextSearch retry', () => {
         expect(error).toBeUndefined();
         expect(value.failed).toBe(true);
         expect(fetchMock).toHaveBeenCalledTimes(3);
+    });
+
+    it('takes daily quota for every attempt, retries included (#2026)', async () => {
+        fetchMock.mockRejectedValueOnce(undiciFailure('ECONNRESET')).mockResolvedValueOnce(okResponse());
+
+        await runWithRetries(contextSearch('q', 'en'));
+
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(tryConsumeMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps a real Coveo failure countable when the limit runs out during retries', async () => {
+        fetchMock.mockRejectedValueOnce(undiciFailure('ECONNRESET'));
+        tryConsumeMock.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+
+        const { value } = await runWithRetries(contextSearch('q', 'en'));
+
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(value.failed).toBe(true);
+        expect(value.quotaExceeded).toBeUndefined();
+    });
+
+    it('does not call Coveo once the daily limit is reached', async () => {
+        tryConsumeMock.mockResolvedValue(false);
+
+        const { value } = await runWithRetries(contextSearch('q', 'en'));
+
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect(tryConsumeMock).toHaveBeenCalledTimes(1);
+        expect(value).toMatchObject({ failed: true, quotaExceeded: true, provider: 'canadaca' });
+        expect(value.results).toContain('Daily Canada.ca search limit reached');
     });
 });
