@@ -1,5 +1,34 @@
 # Changelog
 
+## [1.219.0](https://github.com/cds-snc/ai-answers/compare/v1.218.3...v1.219.0) (2026-12-13)
+
+
+### Features
+
+* add a daily limit on canada.ca search requests ([a00e488](https://github.com/cds-snc/ai-answers/commit/a00e488109af55b2be0aa87f59d5f31dbc60c141))
+* fail over between search providers and never answer without search ([6f021b0](https://github.com/cds-snc/ai-answers/commit/6f021b0eed60837c5173bd5618a0d2b35d81eeb5))
+* fail over between search providers and never answer without search ([389a91e](https://github.com/cds-snc/ai-answers/commit/389a91e9720a882e04fad65ffd81b271489df413))
+
+
+### Bug Fixes
+
+* retry and clear input ([eebbd7e](https://github.com/cds-snc/ai-answers/commit/eebbd7ede9c60cd69861a7c35cc8b8ecdc5d8474))
+
+
+### Documentation
+
+* explain health check timing ([86d5227](https://github.com/cds-snc/ai-answers/commit/86d5227e01621bad0f54858ecea66d7198cf74fe))
+
+
+### Miscellaneous Chores
+
+* remove unused MetricsService.calculateMetrics ([a7aa5c4](https://github.com/cds-snc/ai-answers/commit/a7aa5c4a425a94cd5b7e14b238e4a9367ab3c8ab))
+
+
+### Code Refactoring
+
+* remove unused MetricsService.calculateMetrics ([a1abacc](https://github.com/cds-snc/ai-answers/commit/a1abacc362ed852cb6ebf258e591174ed9e675e9))
+
 ## [1.218.3](https://github.com/cds-snc/ai-answers/compare/v1.218.2...v1.218.3) (2026-12-09)
 
 
