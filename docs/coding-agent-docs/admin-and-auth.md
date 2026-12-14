@@ -28,6 +28,15 @@ The role lives in three places that must agree when you add a page or endpoint:
    `withProtection(handler, authMiddleware, partnerOrAdminMiddleware)`.
    `withProtection` throws at startup if given no middleware. Hiding a link does not protect
    an endpoint.
+   `server/__tests__/apiRouteProtection.test.js` calls every `/api` route in `server/server.js`
+   signed out (`app.get` routes also with HEAD, `app.all` routes with every method). It fails
+   unless the call gets a 401 or the route is in its `PUBLIC_API_ROUTES` allowlist. A 405 also
+   passes, but only for a method the route wasn't registered for (e.g. a GET handler refusing
+   HEAD, or an `app.all` handler refusing POST); every `app.all` route must still answer 401 to
+   at least one method. A public route needs a reason there and a reviewer who agrees; key it by
+   the registered method, so an `app.all` route is `'ALL /api/...'`. Keep each registration
+   on one line as `app.<method>('/api/...', importedHandler);` so the test can read it; a regex,
+   variable or template-literal path fails the test.
 
 ## Accounts
 

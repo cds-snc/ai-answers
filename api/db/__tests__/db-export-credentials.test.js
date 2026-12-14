@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import handler from '../db-database-management.js';
+import mongoose from 'mongoose';
+import handler, { secretFields, stripSecretFields } from '../db-database-management.js';
 import dbConnect from '../db-connect.js';
 import { User } from '../../../models/user.js';
 import { TrustedDevice } from '../../../models/trustedDevice.js';
@@ -183,6 +184,74 @@ describe('database import of users exported without passwords', () => {
     const user = await User.findOne({ email: 'reviewer@canada.ca' }).select('+password');
     expect(user.institution).toBe('IRCC');
     expect(await user.comparePassword('original-password')).toBe(true);
+  });
+});
+
+describe('database import never writes sign-in secrets', () => {
+  // Exports leave these fields out; an import must not write them either.
+  const PLANTED = {
+    password: '$2b$10$plantedplantedplantedplantedplantedplantedplantedpla',
+    resetPasswordTokenHash: 'planted-reset-token-hash',
+    twoFACode: 'planted-twofa-code-hash',
+  };
+
+  async function importUser(doc) {
+    const line = JSON.stringify({ collection: 'user', doc });
+    return call('POST', {
+      body: { chunkIndex: 0, totalChunks: 1, fileName: 'crafted.jsonl', chunkPayload: line, collection: 'All' }
+    });
+  }
+
+  it('keeps the stored secrets of an existing user and still imports the other fields', async () => {
+    await dbConnect();
+    await makeUserWithSecrets();
+
+    const res = await importUser({ email: 'reviewer@canada.ca', institution: 'IRCC', ...PLANTED });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.payload.stats.failed).toBe(0);
+    const stored = await User.findOne({ email: 'reviewer@canada.ca' })
+      .select('+password +resetPasswordTokenHash +twoFACode');
+    expect(stored.institution).toBe('IRCC');
+    expect(await stored.comparePassword('original-password')).toBe(true);
+    expect(stored.password).not.toBe(PLANTED.password);
+    expect(stored.resetPasswordTokenHash).toBe('reset-token-hash');
+    expect(stored.twoFACode).toBe('twofa-code-hash');
+  });
+
+  it('creates a new user without any of the secrets', async () => {
+    await dbConnect();
+
+    const res = await importUser({ email: 'new-user@canada.ca', ...PLANTED });
+
+    expect(res.statusCode).toBe(200);
+    const stored = await User.findOne({ email: 'new-user@canada.ca' })
+      .select('+password +resetPasswordTokenHash +twoFACode').lean();
+    expect(stored).toBeTruthy();
+    // Unset or the schema default (null), never the planted value.
+    for (const field of USER_SECRETS) expect(stored[field] ?? null).toBeNull();
+  });
+
+  it('reads the secret fields from the schema, not a fixed list', () => {
+    const schema = new mongoose.Schema({
+      name: String,
+      apiKey: { type: String, select: false },
+      vault: { pin: { type: String, select: false }, label: String },
+    });
+    const model = { schema };
+
+    expect(secretFields(model).sort()).toEqual(['apiKey', 'vault.pin']);
+    expect(secretFields({ schema: User.schema }).sort()).toEqual([...USER_SECRETS].sort());
+  });
+
+  it('removes nested secret fields in either form', () => {
+    const model = { schema: new mongoose.Schema({ vault: { pin: { type: String, select: false }, label: String } }) };
+
+    expect(stripSecretFields({ vault: { pin: '1234', label: 'kept' } }, model))
+      .toEqual({ vault: { label: 'kept' } });
+    expect(stripSecretFields({ 'vault.pin': '1234', 'vault.label': 'kept' }, model))
+      .toEqual({ 'vault.label': 'kept' });
+    expect(stripSecretFields({ vault: 'not an object' }, model)).toEqual({ vault: 'not an object' });
   });
 });
 

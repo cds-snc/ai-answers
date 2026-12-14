@@ -481,6 +481,30 @@ async function databaseManagementHandler(req, res) {
   }
 }
 
+// Fields a model marks select: false, read from the schema. Nested fields
+// come back as dotted paths ('a.b'). Fields inside arrays of subdocuments
+// are not listed here.
+export function secretFields(model) {
+  const paths = model?.schema?.paths || {};
+  return Object.keys(paths).filter((field) => paths[field].options?.select === false);
+}
+
+// Removes the model's secret fields from a document before it is imported.
+// A nested field is removed whether the document nests it ({ a: { b } }) or
+// spells it as one key ('a.b'), because $set accepts both.
+export function stripSecretFields(doc, model) {
+  for (const field of secretFields(model)) {
+    delete doc[field];
+    const parts = field.split('.');
+    let parent = doc;
+    for (const part of parts.slice(0, -1)) {
+      parent = parent && typeof parent === 'object' ? parent[part] : undefined;
+    }
+    if (parent && typeof parent === 'object') delete parent[parts[parts.length - 1]];
+  }
+  return doc;
+}
+
 async function processLines(lines, collections, stats, collectionFilter = () => true) {
   // Group operations by collection for bulk processing
   const operationsByCollection = {};
@@ -522,6 +546,10 @@ async function processLines(lines, collections, stats, collectionFilter = () => 
         stats.failed++;
         continue;
       }
+
+      // Imports never write secret (select: false) fields. Exports leave
+      // them out, so a normal restore keeps the stored values.
+      stripSecretFields(doc, collections[collectionName]);
 
       // Ensure createdAt and updatedAt are Date objects if they exist as strings
       if (doc.createdAt && typeof doc.createdAt === 'string') {
