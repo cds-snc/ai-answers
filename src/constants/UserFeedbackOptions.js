@@ -20,6 +20,7 @@ export const FEEDBACK_OPTIONS = {
     { id: 'notDetailed', score: 7 },
     { id: 'confusing', score: 8 },
     { id: 'irrelevant', score: 9 },
+    { id: 'languageQuality', score: 11 },
     { id: 'brokenLink', score: 10 },
   ]
 };

@@ -58,6 +58,7 @@
           "confusing": "Trop complexe ou déroutant",
           "notDetailed": "Pas assez détaillé",
           "notWanted": "La réponse est claire, mais ce n'est pas ce que je voulais entendre",
+          "languageQuality": "Mal rédigé ou mal traduit",
           "brokenLink": "Le lien ne fonctionne pas",
           "other": "Autre"
         },

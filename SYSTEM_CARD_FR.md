@@ -234,7 +234,7 @@ Trois éléments de ce flux distinguent Réponses IA d'un agent conversationnel 
 - **Interface simple** : « Cela a-t-il été utile ? » avec des boutons « Oui » et « Non » pour tous les utilisateurs du public
 - **Suivi détaillé** : Une seule question demandant pourquoi ils ont cliqué sur « Oui » ou « Non » avec des options de raison spécifiques
 - **Raisons positives** : Aucun appel nécessaire, aucune visite nécessaire, temps économisé, autre
-- **Raisons négatives** : Non pertinent, confus, pas assez détaillé, le lien ne fonctionnait pas, pas ce qu'ils voulaient, autre
+- **Raisons négatives** : Non pertinent, confus, pas assez détaillé, mal rédigé ou mal traduit, le lien ne fonctionnait pas, pas ce qu'ils voulaient, autre
 
 ### Utiliser les évaluations pour améliorer les réponses
 
