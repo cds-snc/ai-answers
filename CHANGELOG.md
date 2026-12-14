@@ -1,5 +1,135 @@
 # Changelog
 
+## [1.219.0](https://github.com/cds-snc/ai-answers/compare/v1.218.3...v1.219.0) (2026-12-13)
+
+
+### Features
+
+* add a daily limit on canada.ca search requests ([a00e488](https://github.com/cds-snc/ai-answers/commit/a00e488109af55b2be0aa87f59d5f31dbc60c141))
+* fail over between search providers and never answer without search ([6f021b0](https://github.com/cds-snc/ai-answers/commit/6f021b0eed60837c5173bd5618a0d2b35d81eeb5))
+* fail over between search providers and never answer without search ([389a91e](https://github.com/cds-snc/ai-answers/commit/389a91e9720a882e04fad65ffd81b271489df413))
+
+
+### Bug Fixes
+
+* retry and clear input ([eebbd7e](https://github.com/cds-snc/ai-answers/commit/eebbd7ede9c60cd69861a7c35cc8b8ecdc5d8474))
+
+
+### Documentation
+
+* explain health check timing ([86d5227](https://github.com/cds-snc/ai-answers/commit/86d5227e01621bad0f54858ecea66d7198cf74fe))
+
+
+### Miscellaneous Chores
+
+* remove unused MetricsService.calculateMetrics ([a7aa5c4](https://github.com/cds-snc/ai-answers/commit/a7aa5c4a425a94cd5b7e14b238e4a9367ab3c8ab))
+
+
+### Code Refactoring
+
+* remove unused MetricsService.calculateMetrics ([a1abacc](https://github.com/cds-snc/ai-answers/commit/a1abacc362ed852cb6ebf258e591174ed9e675e9))
+
+## [1.218.3](https://github.com/cds-snc/ai-answers/compare/v1.218.2...v1.218.3) (2026-12-09)
+
+
+### Bug Fixes
+
+* code review issues ([49820d6](https://github.com/cds-snc/ai-answers/commit/49820d67a868859f887a69cd72bbec930253ff37))
+* missed a setting ([e59f54a](https://github.com/cds-snc/ai-answers/commit/e59f54a58ecb6e47bba44a76535c0cd175023f11))
+* remove the huggingface optional cuda ([e6d984b](https://github.com/cds-snc/ai-answers/commit/e6d984b6e61433c2c4df6be0139878e70bbed2ec))
+* skip passing language switches to shorten report. ([4d5e502](https://github.com/cds-snc/ai-answers/commit/4d5e5021ed22a54ed8121a091acd27588abc34ba))
+
+
+### Miscellaneous Chores
+
+* bump the cross-spawn override to 7.1.1 ([ea3068a](https://github.com/cds-snc/ai-answers/commit/ea3068a6246b8160826bd3bb0070efcd478b4f54))
+* bump the cross-spawn override to 7.1.1 ([1a79b32](https://github.com/cds-snc/ai-answers/commit/1a79b32a814aede3f0b06ba28fb06349ccba7ca8))
+
+## [1.218.2](https://github.com/cds-snc/ai-answers/compare/v1.218.1...v1.218.2) (2026-12-07)
+
+
+### Bug Fixes
+
+* never import sign-in secrets into the database (AIA-009) ([10a36bf](https://github.com/cds-snc/ai-answers/commit/10a36bf6105fdf09a1ef16268121285b3bdd2cab))
+* never import sign-in secrets into the database (AIA-009) ([2af4805](https://github.com/cds-snc/ai-answers/commit/2af4805fd9a94577a5ce871ceea5dcdb8bc5576c))
+* strip nested secret fields on import and test the schema lookup ([ea21a6e](https://github.com/cds-snc/ai-answers/commit/ea21a6eaff793297bd3cb9109462646eb0d8a107))
+
+
+### Documentation
+
+* record that the production origin lock is on ([7f8e064](https://github.com/cds-snc/ai-answers/commit/7f8e064d96df75702a8fcf7568eadbccdf95c166))
+* record that the production origin lock is on ([a715905](https://github.com/cds-snc/ai-answers/commit/a71590565ff8f56d7ac1a1c5e433e4d06e04e42e))
+
+
+### Miscellaneous Chores
+
+* pin mongoose to 8.24.10 ([6b95b8c](https://github.com/cds-snc/ai-answers/commit/6b95b8cb2395fe4a006a91d449093bae9a266b57))
+
+## [1.218.1](https://github.com/cds-snc/ai-answers/compare/v1.218.0...v1.218.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* enforce the Akamai origin lock on the production load balancer (AIA-003) ([cf2aa89](https://github.com/cds-snc/ai-answers/commit/cf2aa89b40262a7df21ee2ddb1b322ed00e4c078))
+* enforce the Akamai origin lock on the production load balancer (AIA-003) ([cae4619](https://github.com/cds-snc/ai-answers/commit/cae4619ed5bf37f5c85e72b6fa3af8a60f56a349))
+
+## [1.218.0](https://github.com/cds-snc/ai-answers/compare/v1.217.0...v1.218.0) (2026-12-03)
+
+
+### Features
+
+* add "- Canada.ca" to public page titles ([e210385](https://github.com/cds-snc/ai-answers/commit/e210385d480ac5d0b4ae1e2a61a403ba4a4c1534))
+
+
+### Bug Fixes
+
+* cap anonymous chat runs site-wide (AIA-003) ([b16f16a](https://github.com/cds-snc/ai-answers/commit/b16f16a03623be3aaafcd334416c521daa6231a4))
+* lock the load balancer to Akamai with a secret header ([75e85df](https://github.com/cds-snc/ai-answers/commit/75e85dffcc8e8ffda04a4b5e8630bdfa3dfb48ad))
+* omit session rows from import skip examples ([a64ddf5](https://github.com/cds-snc/ai-answers/commit/a64ddf588f2d9df550743ab2a0a823a9ba35cea6))
+
+
+### Miscellaneous Chores
+
+* **deps:** bump http-proxy-middleware to 3.0.11 ([ca31d26](https://github.com/cds-snc/ai-answers/commit/ca31d2617c04f4ca45e9c5d06f0e9a5612e91132))
+* **deps:** override js-yaml to 4.3.2 ([f4438b8](https://github.com/cds-snc/ai-answers/commit/f4438b88ccaf06c4750b345a9ae8b59dc1882a69))
+* remove unreachable sessionstate import key ([7750eb3](https://github.com/cds-snc/ai-answers/commit/7750eb3d689e53dbe0389499d19f14ef9dd3afe1))
+
+## [1.217.0](https://github.com/cds-snc/ai-answers/compare/v1.216.1...v1.217.0) (2026-12-03)
+
+
+### Features
+
+* add CAF Offer partner group for DND-MDN ([0c430e1](https://github.com/cds-snc/ai-answers/commit/0c430e16d92182f8054aa34269770510becc5c48))
+* add CAF Offer partner group for DND-MDN ([040fb86](https://github.com/cds-snc/ai-answers/commit/040fb8673be691552bd59f14135fe3c40c184825))
+
+
+### Bug Fixes
+
+* let screen readers read Canada.ca in paragraphs as plain text ([621f619](https://github.com/cds-snc/ai-answers/commit/621f619f979dbcadb98f326a45324994a4128ba1))
+
+
+### Documentation
+
+* note that a label's aria-label needs aria-labelledby ([497f4dd](https://github.com/cds-snc/ai-answers/commit/497f4dd550b134e79d47077487d0194a4456e5d2))
+
+
+### Miscellaneous Chores
+
+* bump Node.js to 24.23.0 and npm to 11.21.3 ([b2739d9](https://github.com/cds-snc/ai-answers/commit/b2739d9ca2659312187dd46dcee8efc6c9c2fd40))
+* bump Node.js to 24.23.0 and npm to 11.21.3 ([f1e6d9f](https://github.com/cds-snc/ai-answers/commit/f1e6d9fad4aaf52910a3e4156b43f4a6063d7b80))
+* **deps:** bump react-router-dom to 7.18.7 ([c5964da](https://github.com/cds-snc/ai-answers/commit/c5964daf4a6f3c0889a0402fb212afe134b7fe43))
+* **deps:** bump react-router-dom to 7.18.7 ([752bc43](https://github.com/cds-snc/ai-answers/commit/752bc43fbcabc2bac3075f3b9579c31efc625e10))
+* **deps:** override brace-expansion to 5.0.13 ([384974d](https://github.com/cds-snc/ai-answers/commit/384974dc953611b38403e051cb1696d05860227b))
+* **deps:** override brace-expansion to 5.0.13 ([73d8251](https://github.com/cds-snc/ai-answers/commit/73d8251002606b546556cc737e9a6e8c5f74de1b))
+* **deps:** override minimatch to 11.0.10 ([d56bd80](https://github.com/cds-snc/ai-answers/commit/d56bd806fa0ac831e3ad550e7c69c03f273529ca))
+* **deps:** override minimatch to 11.0.10 ([a1dac08](https://github.com/cds-snc/ai-answers/commit/a1dac085f442de4eb159c22c226754b04384e60a))
+* **deps:** override tar to 8.0.5 ([d2997e4](https://github.com/cds-snc/ai-answers/commit/d2997e422e117d0a78cbcec6bb51b0e941ca22fd))
+* **deps:** override tar to 8.0.5 ([17d7a1b](https://github.com/cds-snc/ai-answers/commit/17d7a1b68e5846d45a853d30546065bd496f5814))
+* **deps:** override ws to 8.23.0 ([9775260](https://github.com/cds-snc/ai-answers/commit/97752606c0c9cebc069487a86909e88d450fe5ee))
+* **deps:** override ws to 8.23.0 ([85e8e93](https://github.com/cds-snc/ai-answers/commit/85e8e93fa52aab719804e8e64604897be6ee91d0))
+* **deps:** override zod to 4.6.7 ([b625d9e](https://github.com/cds-snc/ai-answers/commit/b625d9e7ff8556b1e561512dc1579c47de7bd9b8))
+* **deps:** override zod to 4.6.7 ([cb15453](https://github.com/cds-snc/ai-answers/commit/cb1545310f8fcd385c81c55661126047ea0f36a5))
+
 ## [1.216.1](https://github.com/cds-snc/ai-answers/compare/v1.216.0...v1.216.1) (2026-12-02)
 
 

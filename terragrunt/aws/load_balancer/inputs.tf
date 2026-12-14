@@ -31,4 +31,18 @@ variable "alternate_zone_id" {
   default     = ""
 }
 
+# Origin lock: Akamai sends this secret in an X-Origin-Verify header on every
+# request it forwards here, and the load balancer only accepts requests that
+# carry it. Rollout: docs/architecture/infrastructure-diagram.md
+variable "origin_verify_secret" {
+  description = "Secret Akamai sends in the X-Origin-Verify header (hex, at most 128 characters). Comma-separate two values while rotating. Empty, the default, turns the origin lock off."
+  type        = string
+  default     = ""
+  sensitive   = true
+}
 
+variable "origin_lock_enforced" {
+  description = "Refuse (403) every request without a valid X-Origin-Verify header. Set to true only after GET /__origin-check returns 200 through Akamai. Has no effect while origin_verify_secret is empty."
+  type        = bool
+  default     = false
+}

@@ -81,6 +81,7 @@ import settingRefreshCacheHandler from '../api/setting/setting-refresh-cache.js'
 import settingClearDownloadWebPageCacheHandler from '../api/setting/setting-clear-download-webpage-cache.js';
 import settingClearSearchCacheHandler from '../api/setting/setting-clear-search-cache.js';
 import settingAuditHandler from '../api/setting/setting-audit.js';
+import settingSearchUsageHandler from '../api/setting/setting-search-usage.js';
 import evalGetHandler from '../api/eval/eval-get.js';
 import evalDeleteHandler from '../api/eval/eval-delete.js';
 import evalRunHandler from '../api/eval/eval-run.js';
@@ -157,6 +158,12 @@ ConversationIntegrityService.assertConfigured();
 assertFingerprintPepperConfigured();
 
 const app = express();
+// AIA-003: Express routes are case-insensitive by default, so
+// /API/CHAT/CHAT-GRAPH-RUN reached the chat handler while the middleware that
+// looks for the lower-case path (fingerprint, run lock, anonymous budget)
+// let it through. Every route here is lower case. Must be set before the first
+// app.use, which creates the router.
+app.set('case sensitive routing', true);
 
 const normalizePath = normalizePathname;
 
@@ -429,6 +436,7 @@ app.post('/api/setting/setting-refresh-cache', settingRefreshCacheHandler);
 app.post('/api/setting/setting-clear-download-webpage-cache', settingClearDownloadWebPageCacheHandler);
 app.post('/api/setting/setting-clear-search-cache', settingClearSearchCacheHandler);
 app.get('/api/setting/setting-audit', settingAuditHandler);
+app.get('/api/setting/setting-search-usage', settingSearchUsageHandler);
 app.get('/api/setting/setting-public-handler', settingPublicHandler);
 app.get('/api/db/db-expert-feedback-count', dbExpertFeedbackCountHandler);
 app.get('/api/db/db-eval-metrics', dbEvalMetricsHandler);

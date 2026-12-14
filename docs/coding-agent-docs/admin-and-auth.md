@@ -28,6 +28,15 @@ The role lives in three places that must agree when you add a page or endpoint:
    `withProtection(handler, authMiddleware, partnerOrAdminMiddleware)`.
    `withProtection` throws at startup if given no middleware. Hiding a link does not protect
    an endpoint.
+   `server/__tests__/apiRouteProtection.test.js` calls every `/api` route in `server/server.js`
+   signed out (`app.get` routes also with HEAD, `app.all` routes with every method). It fails
+   unless the call gets a 401 or the route is in its `PUBLIC_API_ROUTES` allowlist. A 405 also
+   passes, but only for a method the route wasn't registered for (e.g. a GET handler refusing
+   HEAD, or an `app.all` handler refusing POST); every `app.all` route must still answer 401 to
+   at least one method. A public route needs a reason there and a reviewer who agrees; key it by
+   the registered method, so an `app.all` route is `'ALL /api/...'`. Keep each registration
+   on one line as `app.<method>('/api/...', importedHandler);` so the test can read it; a regex,
+   variable or template-literal path fails the test.
 
 ## Accounts
 
@@ -160,8 +169,11 @@ would otherwise keep the anonymous length. Admins can view/manage sessions on th
 
 Rate limiting (`middleware/rate-limiter.js`) is applied to all `/api` routes (only
 `/api/chat/chat-session-availability` is registered ahead of it). Every API call uses one point,
-not just questions. Signed-in users and anonymous visitors have separate limits. Anonymous
-visitors are keyed by `visitorId`, then session id, then IP. The `visitorId` is the client's
+not just questions. Signed-in users and anonymous visitors have separate limits. Signed-in users
+are keyed by account (`req.user.userId`, set only after Passport accepts an active account), so a
+new session for the same account stays in the same bucket. Anonymous visitors are keyed by
+`visitorId`, then session id, then IP. The client chooses the fingerprint and the session cookie,
+so the anonymous limit only shares capacity fairly between well-behaved browsers. The `visitorId` is the client's
 fingerprint after HMAC with `FP_PEPPER` (`middleware/fingerprint-pepper.js`). Like
 `SESSION_SECRET`, it is required unless `NODE_ENV` is development or test, and the server
 refuses to start without it. After it changes, existing sessions keep their old hash. They log a
@@ -181,10 +193,22 @@ separately limits each anonymous visitor to one answer in progress at a time.
 Code defaults are 60/60 (anonymous) and 300/300 (signed in). The live values are whatever the
 Settings page shows. Signed-in limits are set high so batch runs aren't throttled.
 
-The only system-wide cap is `session.maxActiveSessions` (empty = unlimited): when that many
+Every anonymous chat run (`POST /api/chat/chat-graph-run`) is also charged to one site-wide
+budget that no client can reset (AIA-003): `session.anonymousChatRunBudget` runs per
+`session.anonymousChatRunBudgetWindowMinutes` (default 300 per 10 minutes, also a fixed window).
+When it runs out, anonymous chat runs get a 429 until the window resets, and `SystemHealthMonitor`
+emails `systemHealth.alertRecipients` once per window using `systemHealth.errorTemplateId`.
+Signed-in users are exempt. The chat-run checks (the budget and the one-answer lock) compare the
+path in lower case, and `server/server.js` turns on case-sensitive routing, so a mixed-case path
+such as `/API/CHAT/CHAT-GRAPH-RUN` can't skip them.
+
+The other system-wide cap is `session.maxActiveSessions` (empty = unlimited): when that many
 anonymous sessions have a chat and were seen within the session TTL, new anonymous chats get a
-503 (`middleware/chat-session.js`). There is no global requests-per-minute limit; the Azure
-deployment quota is the effective ceiling.
+503 (`middleware/chat-session.js`). Signed-in chat runs have no site-wide cap; the Azure
+deployment quota is their effective ceiling.
+
+Set `session.rateLimitPersistence` to `redis` in production: in memory every server task keeps
+its own counts, so the budget and the one-answer-at-a-time lock multiply by the number of tasks.
 
 ## Settings
 
