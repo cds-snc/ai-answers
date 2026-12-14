@@ -252,55 +252,12 @@
   margin-bottom: 10px;
 }
 
-/* Newest answer: one bordered box (the look .feedback-container has on its
-   own) holding the feedback on the left and Copy chat on the right. The
-   feedback's own box is dropped inside it so there's only one border.
-   Wraps to its own line when the feedback grows (rating form). */
-.answer-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-  background-color: #fff;
-  border: solid 1px #d9d9d9;
-  border-radius: 0.5rem;
-  padding: 1rem 1.25rem;
-}
-
-.answer-actions > .feedback-container {
-  border: none;
-  border-radius: 0;
-  padding: 0;
-}
-
-/* The feedback starts at its natural one-line width and grows to fill the
-   row, so it isn't squeezed to make room for the button. When both fit,
-   the button sits on the right; when they don't, it wraps to its own line
-   (on the left on phones, on the right from tablet width up). */
-.answer-actions > :not(.copy-conversation) {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
 /* Phones and small tablets: the feedback question on its own line, with the
-   choices under it, rather than breaking wherever the width runs out; and
-   Copy chat under the feedback. */
+   choices under it, rather than breaking wherever the width runs out. */
 @media only screen and (width < 48em) {
   .feedback-container > .feedback-text:first-child {
     display: block;
     margin-bottom: 0.75rem;
-  }
-
-  /* Always stacked: feedback, then Copy chat on its own line on the left,
-     with more room between the rows. */
-  .answer-actions {
-    flex-direction: column;
-    align-items: flex-start;
-    row-gap: 1rem;
-  }
-
-  .answer-actions > :not(.copy-conversation) {
-    width: 100%;
   }
 
   /* The empty spacer before the hidden skip link would otherwise add a
@@ -310,28 +267,40 @@
   }
 }
 
-/* Copy button, with the failure message under it when a copy fails. */
-.answer-actions > .copy-conversation {
+/* "Thank you": no space above and below, so it takes the feedback box's
+   place without moving the ID line under it down. */
+.feedback-thank-you.status-message--success-box {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+/* Under each answer, on the right: the ID pill, with Copy after it on the
+   newest answer, and the copy failure message under both. */
+.answer-footer {
+  align-self: flex-end;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: flex-end;
   gap: 8px;
 }
 
-/* Copy chat is hidden while a feedback form is open (public reasons, expert
-   rating, or the source-text view: all .expert-rating-container), so the
-   form is the only action in the box. It's back for "Thank you". */
-.answer-actions:has(.expert-rating-container) > .copy-conversation {
-  display: none;
+.answer-footer-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
 }
 
-/* Tablets and up: keep the button on the right, even when it has to drop
-   below the feedback. */
-@media only screen and (width >= 48em) {
-  .answer-actions > .copy-conversation {
-    margin-left: auto;
-    align-items: flex-end;
-  }
+/* The pill's own align-self (bottom, here) would put it out of line with
+   Copy. */
+.answer-footer-row > .chat-id {
+  align-self: center;
+}
+
+.answer-footer .status-message--error-box {
+  margin-top: 0;
+  margin-bottom: 0;
 }
 
 /* Search results panel: one <dl> per result. Long URLs have no spaces to

@@ -82,14 +82,14 @@
     },
     "chat": {
       "copyConversation": {
-        "button": "Tout copier",
-        "buttonCopied": "Copiée",
-        "copied": "Conversation copiée.",
-        "error": "Impossible de copier la conversation. Réessayez.",
+        "button": "Copier",
+        "buttonCopied": "Copié",
+        "copied": "Copié.",
+        "error": "Impossible de copier. Réessayez.",
         "questionLabel": "Question",
         "answerLabel": "Réponse"
       },
-      "chatId": "ID de chat",
+      "chatId": "ID",
       "scenarioOverride": {
         "banner": "Mise à l'essai d'un scénario {department}",
         "manageLink": "Retourner modifier, consulter ou désactiver le scénario"

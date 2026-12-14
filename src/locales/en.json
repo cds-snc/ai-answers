@@ -82,14 +82,14 @@
     },
     "chat": {
       "copyConversation": {
-        "button": "Copy chat",
+        "button": "Copy",
         "buttonCopied": "Copied",
-        "copied": "Chat copied.",
-        "error": "Unable to copy the chat. Try again.",
+        "copied": "Copied.",
+        "error": "Unable to copy. Try again.",
         "questionLabel": "Question",
         "answerLabel": "Answer"
       },
-      "chatId": "Chat ID",
+      "chatId": "ID",
       "scenarioOverride": {
         "banner": "Testing {department} scenario",
         "manageLink": "Return to edit, view or disable scenario"

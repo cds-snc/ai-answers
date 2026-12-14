@@ -1,7 +1,7 @@
 import { getCitationUrl } from '../getCitationUrl.js';
 
 // Pure helpers for turning stored answers into plain text. ChatAppContainer
-// renders the answer with these, and the "Copy chat" button builds
+// renders the answer with these, and the "Copy" button builds
 // the clipboard text with them, so the copy matches what's on screen.
 
 export const decodeHTMLEntities = (text) => {
@@ -32,32 +32,40 @@ export const extractSentences = (paragraph) => {
   return sentences.length > 0 ? sentences : [paragraph];
 };
 
-// One answer as plain text: paragraphs (blank line between), then the
-// citation heading and URL. Same paragraph/sentence rules as formatAIResponse.
-const answerBlocks = (interaction, citationHeading) => {
-  const answer = interaction?.answer || {};
+// The answer's text as shown: one array of sentences per paragraph.
+// Paragraphs first (split into sentences, the hidden <translated-question>
+// stripped), else the plain sentences as one paragraph. Blank sentences
+// (an empty <s-N></s-N> tag, a paragraph left empty by the strip) and the
+// paragraphs they leave empty are dropped. formatAIResponse renders this
+// and the Copy button copies it, so the two can't drift apart.
+export const answerSentencesByParagraph = (answer) => {
   let paragraphs = [];
-  if (Array.isArray(answer.paragraphs) && answer.paragraphs.length > 0) {
+  if (Array.isArray(answer?.paragraphs) && answer.paragraphs.length > 0) {
     paragraphs = answer.paragraphs.map((paragraph) =>
       extractSentences(paragraph.replace(/<translated-question>.*?<\/translated-question>/g, ''))
     );
-  } else if (Array.isArray(answer.sentences) && answer.sentences.length > 0) {
+  } else if (Array.isArray(answer?.sentences) && answer.sentences.length > 0) {
     paragraphs = [answer.sentences];
   }
-
-  const blocks = paragraphs
+  return paragraphs
     .map((sentences) => sentences
       .filter((sentence) => typeof sentence === 'string' && sentence.trim())
-      .map((sentence) => decodeHTMLEntities(sentence).trim())
-      .join(' '))
-    .filter(Boolean);
+      .map(decodeHTMLEntities))
+    .filter((sentences) => sentences.length > 0);
+};
+
+// One answer as plain text: paragraphs (blank line between), then the
+// citation heading and URL.
+const answerBlocks = (interaction, citationHeading) => {
+  const blocks = answerSentencesByParagraph(interaction?.answer)
+    .map((sentences) => sentences.map((sentence) => sentence.trim()).join(' '));
 
   const citationUrl = getCitationUrl(interaction);
   if (citationUrl) blocks.push(`${citationHeading}\n${citationUrl}`);
   return blocks;
 };
 
-// The whole conversation for the "Copy chat" button: each answered
+// The whole conversation for the "Copy" button: each answered
 // question and its answer, in order, then "Chat ID: …". Questions that got
 // no answer (blocked, failed, still loading) are left out.
 export const buildConversationCopyText = ({

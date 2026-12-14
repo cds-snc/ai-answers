@@ -106,9 +106,9 @@ const ChatInterface = ({
     [adminT]
   );
 
-  // "Copy chat": every answered question and its answer, plus the chat ID,
+  // "Copy": every answered question and its answer, plus the chat ID,
   // as plain text. Success: the button itself shows a checkmark and "Copied"
-  // for a few seconds, then goes back to "Copy chat" (its accessible name
+  // for a few seconds, then goes back to "Copy" (its accessible name
   // follows the visible label, as VectorPage's StableLabel buttons do).
   // Failure: a red message under the button, cleared by the next click or
   // key press elsewhere. Screen readers hear both outcomes through the
@@ -136,7 +136,9 @@ const ChatInterface = ({
     setCopyStatus({ messageId, ok });
     clearTimeout(copyResetTimerRef.current);
     if (ok) copyResetTimerRef.current = setTimeout(() => setCopyStatus(null), COPY_OUTCOME_MS);
-    announceToLiveRegion?.(safeT(ok ? "homepage.chat.copyConversation.copied" : "homepage.chat.copyConversation.error"));
+    announceToLiveRegion?.(ok
+      ? safeT("homepage.chat.copyConversation.copied")
+      : safeT("homepage.chat.copyConversation.error"));
   };
   // The failure message clears on the next click or key press anywhere
   // outside the copy area (button + message; same catch-all as
@@ -456,6 +458,10 @@ const ChatInterface = ({
       lastAiMessage.interaction.answer
     ) {
       const answer = lastAiMessage.interaction.answer;
+      // TODO: this count and the `sentences` passed to FeedbackComponent split
+      // the answer themselves and keep blank sentences, so they can count more
+      // than the screen shows (answerSentencesByParagraph drops blanks).
+      // Feedback is stored by sentence position, so check that before switching.
       if (
         answer.paragraphs &&
         Array.isArray(answer.paragraphs) &&
@@ -695,6 +701,7 @@ const ChatInterface = ({
           const englishQuestion = message.interaction?.answer?.englishQuestion || message.interaction?.question?.englishQuestion || '';
           const copiedHere = copyStatus?.messageId === message.id && copyStatus.ok;
           const copyFailedHere = copyStatus?.messageId === message.id && !copyStatus.ok;
+          const showCopy = !readOnly && !isLoading && isLastAIMessage && !!message.interaction?.answer;
           const isLastErrorMessage =
             message.error && message.id === messages[messages.length - 1]?.id;
           // While the AI is still generating a reply, the most recent question
@@ -960,13 +967,6 @@ const ChatInterface = ({
                         </div>
                       )}
 
-                    {/* Newest answer only: one box with the feedback on the left and
-                        "Copy chat" on the right. The button follows each new answer
-                        and copies every question and answer so far, plus the chat ID.
-                        Live conversation only: not in review mode (ChatViewer), which
-                        has its own tools and shows no feedback here anyway. */}
-                    {!readOnly && isLastAIMessage && message.interaction?.answer && (
-                      <div className="answer-actions">
                     {/* Only show feedback for the last message if not in review mode */}
                     {!readOnly &&
                       message.id === messages[messages.length - 1].id &&
@@ -1006,45 +1006,52 @@ const ChatInterface = ({
                         />
                       )}
 
-                        <div className="copy-conversation" ref={copyAreaRef}>
-                          <button
-                            type="button"
-                            className="btn-secondary-xs"
-                            onClick={() => handleCopyConversation(message.id)}
-                          >
-                            {/* Both labels stacked in one spot, so the button
-                                keeps the width of the longer one. */}
-                            <span className="canada-ca-stable-label">
-                              <span aria-hidden={copiedHere ? "true" : undefined}>
-                                <FontAwesomeIcon icon={["far", "clipboard"]} aria-hidden="true" />{" "}
-                                {safeT("homepage.chat.copyConversation.button")}
+                    {/* Chat ID last: a technical footnote, not something a screen
+                        reader user should hit before the feedback/review options above.
+                        Under the newest answer, "Copy" follows it on the same line,
+                        the same height: the button copies every question and answer
+                        so far, plus this ID. Live conversation only: not in review mode
+                        (ChatViewer), which has its own tools. Gone while the next answer
+                        loads, like the feedback: a copy outcome would share the chat's
+                        live region with the loading updates. */}
+                    {message.sender === "ai" && !message.error && chatId && (
+                      <div className="answer-footer" ref={showCopy ? copyAreaRef : undefined}>
+                        <div className="answer-footer-row">
+                          <div className="chat-id">
+                            <p className="font-size-text-xxs-nr">
+                              {safeAdminT("homepage.chat.chatId")}: {chatId}
+                            </p>
+                          </div>
+                          {showCopy && (
+                            <button
+                              type="button"
+                              className="btn-secondary-xs"
+                              onClick={() => handleCopyConversation(message.id)}
+                            >
+                              {/* Both labels stacked in one spot, so the button
+                                  keeps the width of the longer one. */}
+                              <span className="canada-ca-stable-label">
+                                <span aria-hidden={copiedHere ? "true" : undefined}>
+                                  <FontAwesomeIcon icon={["far", "clipboard"]} aria-hidden="true" />{" "}
+                                  {safeT("homepage.chat.copyConversation.button")}
+                                </span>
+                                <span aria-hidden={copiedHere ? undefined : "true"}>
+                                  <FontAwesomeIcon icon={["fas", "check"]} aria-hidden="true" />{" "}
+                                  {safeT("homepage.chat.copyConversation.buttonCopied")}
+                                </span>
                               </span>
-                              <span aria-hidden={copiedHere ? undefined : "true"}>
-                                <FontAwesomeIcon icon={["fas", "check"]} aria-hidden="true" />{" "}
-                                {safeT("homepage.chat.copyConversation.buttonCopied")}
-                              </span>
-                            </span>
-                          </button>
-                          {/* Copy failure only. Box styling only: announce={false}
-                              because the chat's own live region announces it. */}
-                          {copyFailedHere && (
-                            <StatusMessage
-                              variant="error"
-                              announce={false}
-                              message={safeT("homepage.chat.copyConversation.error")}
-                            />
+                            </button>
                           )}
                         </div>
-                      </div>
-                    )}
-
-                    {/* Chat ID last: a technical footnote, not something a screen
-                        reader user should hit before the feedback/review options above */}
-                    {message.sender === "ai" && !message.error && chatId && (
-                      <div className="chat-id">
-                        <p className="font-size-text-xxs-nr">
-                          {safeAdminT("homepage.chat.chatId")}: {chatId}
-                        </p>
+                        {/* Copy failure only. Box styling only: announce={false}
+                            because the chat's own live region announces it. */}
+                        {copyFailedHere && (
+                          <StatusMessage
+                            variant="error"
+                            announce={false}
+                            message={safeT("homepage.chat.copyConversation.error")}
+                          />
+                        )}
                       </div>
                     )}
                   </div>

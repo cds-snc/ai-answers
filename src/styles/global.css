@@ -419,18 +419,22 @@ details[open] > summary {
   cursor: pointer;
 }
 
-/* Smaller than GC DS's small size, for a button beside small text
-   (the chat's Copy button beside "How was this answer?"). Same look as
-   .btn-secondary-sm. */
+/* GcdsButton buttonRole="secondary", smaller than its small size, for a
+   minor action beside small text: the chat's Copy button beside the grey ID
+   pill (.chat-id). 16px text, the same height as the pill: the pill's line
+   height (14px x 1.2), and 1px less padding top and bottom for this 2px
+   border against the pill's 1px. min-height keeps the target at least 24px
+   (WCAG 2.2 2.5.8) whatever the padding becomes. */
 .btn-secondary-xs {
-  padding: 6px 14px;
+  padding: 5px 14px;
+  min-height: 24px;
   background: white;
   color: var(--gcds-color-blue-900);
   border: var(--gcds-button-border-width) solid var(--gcds-color-blue-900);
   border-radius: var(--gcds-button-border-radius);
   font: var(--gcds-button-small-font-desktop);
   font-size: 1rem; /* 16px */
-  line-height: 1.2em;
+  line-height: 1.05rem;
   cursor: pointer;
 }
 
@@ -466,13 +470,15 @@ details[open] > summary {
   background: var(--gcds-button-primary-hover-background);
 }
 
-.btn-secondary-sm:hover:not(:disabled),
-.btn-secondary-xs:hover:not(:disabled) {
+.btn-secondary-sm:hover:not(:disabled) {
   background: var(--gcds-color-blue-100);
 }
 
-.btn-secondary-sm:disabled,
-.btn-secondary-xs:disabled {
+.btn-secondary-xs:hover {
+  background: var(--gcds-color-blue-100);
+}
+
+.btn-secondary-sm:disabled {
   opacity: var(--gcds-button-shared-disabled-opacity);
   cursor: not-allowed;
 }

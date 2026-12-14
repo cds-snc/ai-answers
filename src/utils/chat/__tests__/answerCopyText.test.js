@@ -1,5 +1,26 @@
 import { describe, it, expect } from 'vitest';
-import { buildConversationCopyText } from '../answerCopyText.js';
+import { buildConversationCopyText, answerSentencesByParagraph } from '../answerCopyText.js';
+
+describe('answerSentencesByParagraph', () => {
+  it('splits paragraphs into sentences, strips the translated question, decodes entities and drops blanks', () => {
+    expect(answerSentencesByParagraph({
+      paragraphs: [
+        '<translated-question>hidden</translated-question><s-1>One &amp; two.</s-1> <s-2></s-2>',
+        '<translated-question>hidden</translated-question>',
+        'Plain paragraph.',
+      ],
+    })).toEqual([['One & two.'], ['Plain paragraph.']]);
+  });
+
+  it('falls back to sentences as one paragraph', () => {
+    expect(answerSentencesByParagraph({ sentences: ['One.', ' ', 'Two.'] })).toEqual([['One.', 'Two.']]);
+  });
+
+  it('returns nothing for an answer with no text', () => {
+    expect(answerSentencesByParagraph(undefined)).toEqual([]);
+    expect(answerSentencesByParagraph({ paragraphs: [] })).toEqual([]);
+  });
+});
 
 const labels = {
   questionLabel: 'Question',

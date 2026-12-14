@@ -46,7 +46,14 @@ const baseProps = {
 };
 
 describe('ChatInterface - copy conversation', () => {
-  afterEach(() => cleanup());
+  // Undo every per-test stub here, so a failed assertion can't leave fake
+  // timers or a stubbed clipboard on for the tests after it.
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    delete navigator.clipboard;
+  });
 
   it('shows one button, under the newest answer only', () => {
     const { container } = render(<ChatInterface {...baseProps} />);
@@ -56,12 +63,18 @@ describe('ChatInterface - copy conversation', () => {
     expect(container.querySelector('#interactionIda2').contains(buttons[0])).toBe(true);
   });
 
+  it('hides the button while the next answer is loading', () => {
+    const { rerender } = render(<ChatInterface {...baseProps} isLoading />);
+    expect(screen.queryByRole('button', { name: 'homepage.chat.copyConversation.button' })).toBeNull();
+    rerender(<ChatInterface {...baseProps} />);
+    expect(screen.getByRole('button', { name: 'homepage.chat.copyConversation.button' })).toBeTruthy();
+  });
+
   it('shows no button in review mode', () => {
     // Review-mode rendering reads the browser's `caches` global, which jsdom lacks.
     vi.stubGlobal('caches', {});
     render(<ChatInterface {...baseProps} readOnly />);
     expect(screen.queryByRole('button', { name: 'homepage.chat.copyConversation.button' })).toBeNull();
-    vi.unstubAllGlobals();
   });
 
   const clickCopy = () => fireEvent.click(screen.getByRole('button', { name: 'homepage.chat.copyConversation.button' }));
@@ -94,7 +107,6 @@ describe('ChatInterface - copy conversation', () => {
 
     act(() => { vi.advanceTimersByTime(3000); });
     expect(visibleLabel(container)).toBe('homepage.chat.copyConversation.button');
-    vi.useRealTimers();
   });
 
   it('shows a red message when the copy fails, cleared by the next click or key press elsewhere', async () => {

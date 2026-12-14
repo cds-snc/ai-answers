@@ -243,7 +243,7 @@ const FeedbackComponent = ({
         <StatusMessage
           ref={thankYouRef}
           tabIndex={-1}
-          className="focus-target"
+          className="focus-target feedback-thank-you"
           variant="success"
           announce={false}
           announcedVia="focus"

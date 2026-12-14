@@ -16,7 +16,7 @@ import { getCitationUrl } from '../../utils/getCitationUrl.js';
 import { getAnswerLanguage, toLangAttr } from '../../utils/answerLanguage.js';
 import { useHasAnyRole } from '../RoleBasedUI.js';
 import { isGovernmentReferringUrl } from '../../utils/chat/referringUrl.js';
-import { decodeHTMLEntities, extractSentences } from '../../utils/chat/answerCopyText.js';
+import { answerSentencesByParagraph, extractSentences } from '../../utils/chat/answerCopyText.js';
 
 // Minimum gap between real-backend-status live-region announcements, so a
 // fast-moving backend can't fire several in rapid succession — see the
@@ -842,19 +842,9 @@ const ChatAppContainer = ({ lang = 'en', chatId, readOnly = false, initialMessag
 
   const formatAIResponse = useCallback((aiService, message) => {
     const messageId = message.id;
-    // Prefer paragraphs, fallback to sentences, fallback to empty array
-    let contentArr = [];
-    if (message.interaction && message.interaction.answer) {
-      if (Array.isArray(message.interaction.answer.paragraphs) && message.interaction.answer.paragraphs.length > 0) {
-        contentArr = message.interaction.answer.paragraphs.map(paragraph =>
-          paragraph.replace(/<translated-question>.*?<\/translated-question>/g, '')
-        );
-      } else if (Array.isArray(message.interaction.answer.sentences) && message.interaction.answer.sentences.length > 0) {
-        contentArr = message.interaction.answer.sentences;
-      }
-    }
-    // Updated citation logic
-    const answer = message.interaction?.answer || {};
+    // Sentences per paragraph, blanks already dropped — shared with the Copy
+    // button (answerCopyText.js) so the copied text matches the screen.
+    const paragraphs = answerSentencesByParagraph(message.interaction?.answer);
     // displayUrl is the citation URL to show and use for analytics
     const displayUrl = getCitationUrl(message.interaction);
     // interactionId is the message id (client-side userMessageId)
@@ -862,23 +852,13 @@ const ChatAppContainer = ({ lang = 'en', chatId, readOnly = false, initialMessag
     const answerLang = toLangAttr(getAnswerLanguage(message.interaction));
     return (
       <div className="ai-message-content">
-        {contentArr.map((content, index) => {
-          // If using paragraphs, split into sentences; if using sentences, just display
-          const rawSentences = (answer.paragraphs && Array.isArray(answer.paragraphs))
-            ? extractSentences(content)
-            : [content];
-          // Drop blanks: an empty <s-N></s-N> tag (translation collapsed a sentence) or a
-          // paragraph left empty after the <translated-question> strip above would otherwise
-          // render as an empty <p>.
-          const sentences = rawSentences.filter(
-            (sentence) => typeof sentence === 'string' && sentence.trim()
-          );
-          return sentences.map((sentence, sentenceIndex) => (
+        {paragraphs.map((sentences, index) =>
+          sentences.map((sentence, sentenceIndex) => (
             <p key={`${messageId}-p${index}-s${sentenceIndex}`} className="ai-sentence" lang={answerLang}>
-              {decodeHTMLEntities(sentence)}
+              {sentence}
             </p>
-          ));
-        })}
+          ))
+        )}
         {displayUrl && (
           <>
             <hr className="citation-divider" aria-hidden="true" />
