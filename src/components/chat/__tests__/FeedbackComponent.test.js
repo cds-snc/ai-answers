@@ -150,6 +150,15 @@ describe('FeedbackComponent — expert eval submit', () => {
     sentencesEnglish: ['Can I renew online?'],
   };
 
+  it('hides the dot between the choices from screen readers and gives them "or" instead', () => {
+    mockUseHasAnyRole.mockReturnValue(true);
+    const { container } = renderComponent(directProps);
+
+    const choices = container.querySelector('.feedback-choices');
+    expect(choices.querySelector('.feedback-separator').getAttribute('aria-hidden')).toBe('true');
+    expect(choices.querySelector('.sr-only').textContent).toBe('homepage.feedback.or');
+  });
+
   it('moves focus onto the "Thank you" success box, which is not also announced', async () => {
     mockUseHasAnyRole.mockReturnValue(true);
     renderComponent({ ...directProps, onExpertFeedbackChange: vi.fn(), onThankYouDismissed: vi.fn() });

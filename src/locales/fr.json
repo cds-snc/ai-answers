@@ -26,6 +26,7 @@
       "question": "Cette réponse était-elle utile ?",
       "useful": "Bonne",
       "notUseful": "Nécessite une amélioration",
+      "or": "ou",
       "viewSource": "Consulter le texte source en anglais",
       "thankYou": "Merci d'avoir donné votre rétroaction !",
       "error": "Erreur lors de la soumission de la rétroaction, contactez l'administrateur.",

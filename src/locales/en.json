@@ -26,6 +26,7 @@
       "question": "How was this answer?",
       "useful": "Good",
       "notUseful": "Needs improvement",
+      "or": "or",
       "viewSource": "Review the English source text",
       "thankYou": "Thank you for your feedback!",
       "error": "Error submitting feedback, contact admin.",

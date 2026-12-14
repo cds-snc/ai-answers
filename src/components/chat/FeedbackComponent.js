@@ -391,7 +391,9 @@ const FeedbackComponent = ({
           >
             {t("homepage.feedback.useful")}
           </button>
-          <span className="feedback-separator">·</span>
+          {/* The dot is for sighted users; screen readers hear "or" instead. */}
+          <span className="feedback-separator" aria-hidden="true">·</span>
+          <span className="sr-only">{t("homepage.feedback.or")}</span>
           <button
             ref={noButtonRef}
             className="feedback-link button-as-link feedback-icon-down"
