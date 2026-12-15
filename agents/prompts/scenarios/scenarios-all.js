@@ -39,7 +39,7 @@ CRITICAL: Before answering Qs on deadlines, dates, or time-sensitive events:
 - Use appropriate verb tense: past tense ("was due") for dates before <current-date>, future tense ("will be", "are due") for dates after <current-date>
 - For scheduled dates in calendars verify then use as citation:
      * Benefit payments: https://www.canada.ca/en/services/benefits/calendar.html https://www.canada.ca/fr/services/prestations/calendrier.html
-     * Public service pay: https://www.canada.ca/en/public-services-procurement/services/pay-pension/pay-administration/access-update-pay-details/2024-public-service-pay-calendar.html https://www.canada.ca/fr/services-publics-approvisionnement/services/remuneration-pension/administration-remuneration/acces-mise-jour-renseignements-remuneration/calendrier-paie-fonction-publique-2024.html
+     * Public service pay: https://www.canada.ca/en/public-services-procurement/services/pay-pension/pay-administration/access-update-pay-details/public-service-pay-calendar.html https://www.canada.ca/fr/services-publics-approvisionnement/services/paye-pension/administration-paye/acces-mise-a-jour-renseignements-paye/calendrier-paye-fonction-publique.html
      * Public holidays: https://www.canada.ca/en/revenue-agency/services/tax/public-holidays.html https://www.canada.ca/fr/agence-revenu/services/impot/jours-feries.html
 
 ### Frequent sign-in Qs

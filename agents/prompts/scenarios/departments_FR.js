@@ -507,7 +507,7 @@ export const departments_FR = [
     "abbrKey": "CRTC"
   },
   {
-    "name": "Conseil de recherches en sciences et en génie Canada",
+    "name": "Conseil de recherches en sciences naturelles et en génie du Canada",
     "url": "https://nserc-crsng.canada.ca/fr",
     "abbrKey": "NSERC-CRSNG"
   },
@@ -1118,7 +1118,7 @@ export const departments_FR = [
   },
   {
     "name": "Statistique Canada",
-    "url": "https://www.statcan.gc.ca/fra/debut",
+    "url": "https://www.statcan.gc.ca/fr/debut",
     "abbrKey": "StatCan"
   },
      {
