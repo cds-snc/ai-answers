@@ -6,7 +6,6 @@
 // change one, change the other.
 import React from "react";
 import { GcdsDetails } from "@gcds-core/components-react";
-import { CanadaCaAccessibleLabel } from "../../utils/pronounceCanadaCa.js";
 
 // Same URLs the About page links to.
 const LINKS = {
@@ -57,12 +56,7 @@ const PrivacyTermsDetails = ({ t, lang }) => {
       <p className="mb-300">{t("homepage.privacy.terms")}</p>
       <p className="mb-300">
         {beforeTermsLink}
-        <CanadaCaAccessibleLabel
-          as="a"
-          href={links.terms}
-          text={t("homepage.privacy.termsLink")}
-          lang={lang}
-        />
+        <a href={links.terms}>{t("homepage.privacy.termsLink")}</a>
         {afterTermsLink}
       </p>
     </GcdsDetails>

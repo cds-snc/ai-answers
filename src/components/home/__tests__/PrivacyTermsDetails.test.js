@@ -42,6 +42,13 @@ describe.each(['en', 'fr'])('PrivacyTermsDetails (%s)', (lang) => {
       .toEqual(about.links);
   });
 
+  it('uses plain links whose accessible name is their visible text', () => {
+    const { container } = render(<PrivacyTermsDetails t={t} lang={lang} />);
+    for (const a of container.querySelectorAll('a')) {
+      expect(a.hasAttribute('aria-label')).toBe(false);
+    }
+  });
+
   it('leaves no unfilled {placeholder} in the text', () => {
     const { container } = render(<PrivacyTermsDetails t={t} lang={lang} />);
     expect(container.textContent).not.toMatch(/\{\w+\}/);
