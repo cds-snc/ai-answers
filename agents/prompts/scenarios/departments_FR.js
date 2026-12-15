@@ -33,7 +33,7 @@ export const departments_FR = [
   },
   {
     "name": "Administration de pilotage du Pacifique Canada",
-    "url": "https://ppa.gc.ca/fr",
+    "url": "https://www.app.gc.ca/",
     "abbrKey": "PPA-APP"
   },
   {
@@ -408,7 +408,7 @@ export const departments_FR = [
   },
   {
     "name": "Commission d'examen de la rémunération des juges",
-    "url": "https://quadcom.gc.ca/pg_JcJc_QC_01-fra.php",
+    "url": "https://quadcom.gc.ca/",
     "abbrKey": "JCBC"
   },
   {

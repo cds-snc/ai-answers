@@ -768,7 +768,7 @@ export const departments_EN = [
   },
   {
     "name": "Judicial Compensation and Benefits Commission",
-    "url": "https://quadcom.gc.ca/pg_JcJc_QC_01-eng.php",
+    "url": "https://quadcom.gc.ca/en/",
     "abbrKey": "JCBC"
   },
   {
