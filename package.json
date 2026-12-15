@@ -67,7 +67,6 @@
     "flydrive": "^2.0.0",
     "googleapis": "^144.0.0",
     "gray-matter": "^4.0.3",
-    "http-proxy-middleware": "^3.0.7",
     "imvectordb": "^0.0.6",
     "install": "^0.13.0",
     "ip-address": "10.7.4",
@@ -79,7 +78,7 @@
     "lucide-react": "^0.454.0",
     "moment": "^2.31.0",
     "mongodb": "^6.9.0",
-    "mongoose": "^8.24.7",
+    "mongoose": "8.24.10",
     "nodemon": "^3.1.11",
     "notifications-node-client": "^8.2.1",
     "openai": "^7.45.1",
@@ -143,7 +142,7 @@
   },
   "overrides": {
     "brace-expansion": "5.0.13",
-    "cross-spawn": "7.1.0",
+    "cross-spawn": "7.1.1",
     "nodemon": {
       "minimatch": "11.0.10"
     },
@@ -162,7 +161,7 @@
     "@storybook/addon-a11y": "8.6.19",
     "@storybook/addon-highlight": "8.6.19",
     "@storybook/theming": "8.6.19",
-    "js-yaml": "4.3.1",
+    "js-yaml": "4.3.2",
     "tar": "8.0.5",
     "ws": "8.23.0",
     "zod": "4.6.7"

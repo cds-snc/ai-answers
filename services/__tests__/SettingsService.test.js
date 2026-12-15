@@ -252,6 +252,30 @@ describe('SettingsService.set field format validation', () => {
       { upsert: true }
     );
   });
+
+  it('rejects an anonymous chat budget or window that is not a whole number of 1 or more', async () => {
+    const { SettingsService } = await loadSettingsService();
+
+    for (const key of ['session.anonymousChatRunBudget', 'session.anonymousChatRunBudgetWindowMinutes']) {
+      for (const value of ['0', '-5', '2.5', 'many']) {
+        await expect(SettingsService.set(key, value))
+          .rejects.toMatchObject({ i18nKey: 'settings.validation.positiveWholeNumber' });
+      }
+    }
+    expect(mockFindOneAndUpdate).not.toHaveBeenCalled();
+  });
+
+  it('accepts a positive whole number for the anonymous chat budget', async () => {
+    const { SettingsService } = await loadSettingsService();
+
+    await SettingsService.set('session.anonymousChatRunBudget', '300');
+
+    expect(mockFindOneAndUpdate).toHaveBeenCalledWith(
+      { key: 'session.anonymousChatRunBudget' },
+      { value: '300' },
+      { upsert: true }
+    );
+  });
 });
 
 describe('SettingsService.setMany', () => {

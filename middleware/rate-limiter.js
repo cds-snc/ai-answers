@@ -26,6 +26,20 @@ function toBoolean(value, defaultValue = true) {
   return defaultValue;
 }
 
+// AIA-003: one budget that every anonymous chat run on the site draws from.
+// The per-browser bucket below is keyed on a cookie and a fingerprint the
+// client chooses, and many visitors can share one network address, so no
+// per-visitor limit can cap the total. The defaults leave room for a demo or
+// training session (30 people asking 3 questions in 10 minutes is 90). Tighten
+// them in Settings once real traffic is known. Signed-in users are exempt.
+export const DEFAULT_ANONYMOUS_CHAT_RUN_BUDGET = 300;
+export const DEFAULT_ANONYMOUS_CHAT_RUN_BUDGET_WINDOW_MINUTES = 10;
+const ANONYMOUS_CHAT_RUN_BUDGET_KEY = 'anonymous-chat-runs';
+
+function positiveNumber(value, fallback) {
+  return Number.isFinite(value) && value > 0 ? value : fallback;
+}
+
 // Exported helper to read the current limiter-related settings from cache/env
 export function getRateLimiterConfig() {
   const persistenceNow = normalizePersistence(_getSetting(['session.rateLimitPersistence', 'SESSION_RATE_LIMIT_PERSISTENCE']) || process.env.SESSION_RATE_LIMIT_PERSISTENCE || 'memory');
@@ -36,6 +50,8 @@ export function getRateLimiterConfig() {
   const publicRefillNow = Number(_getSetting(['session.rateLimitRefillPerSec', 'SESSION_RATE_LIMIT_REFILL']) || process.env.SESSION_RATE_LIMIT_REFILL || '60');
   const authenticatedRefillNow = Number(_getSetting(['session.authenticatedRateLimitRefillPerSec', 'SESSION_AUTHENTICATED_RATE_LIMIT_REFILL']) || process.env.SESSION_AUTHENTICATED_RATE_LIMIT_REFILL || '300');
   const singleAnonymousChatRunEnabled = toBoolean(_getSetting(['session.singleAnonymousChatRunEnabled', 'SESSION_SINGLE_ANONYMOUS_CHAT_RUN_ENABLED']) || process.env.SESSION_SINGLE_ANONYMOUS_CHAT_RUN_ENABLED, true);
+  const anonymousChatRunBudget = Number(_getSetting(['session.anonymousChatRunBudget', 'SESSION_ANONYMOUS_CHAT_RUN_BUDGET']) || process.env.SESSION_ANONYMOUS_CHAT_RUN_BUDGET || DEFAULT_ANONYMOUS_CHAT_RUN_BUDGET);
+  const anonymousChatRunBudgetWindowMinutes = Number(_getSetting(['session.anonymousChatRunBudgetWindowMinutes', 'SESSION_ANONYMOUS_CHAT_RUN_BUDGET_WINDOW_MINUTES']) || process.env.SESSION_ANONYMOUS_CHAT_RUN_BUDGET_WINDOW_MINUTES || DEFAULT_ANONYMOUS_CHAT_RUN_BUDGET_WINDOW_MINUTES);
 
   return {
     persistence: persistenceNow,
@@ -43,7 +59,9 @@ export function getRateLimiterConfig() {
     publicRefill: publicRefillNow,
     authenticatedCapacity: authenticatedCapacityNow,
     authenticatedRefill: authenticatedRefillNow,
-    singleAnonymousChatRunEnabled
+    singleAnonymousChatRunEnabled,
+    anonymousChatRunBudget,
+    anonymousChatRunBudgetWindowMinutes
   };
 }
 
@@ -56,35 +74,77 @@ const _getSetting = (keys) => {
 };
 
 // Expose limiters logic/state for monitoring
-export const rateLimiters = { public: null, authenticated: null };
+export const rateLimiters = { public: null, authenticated: null, anonymousBudget: null };
 
 // Internal promise identifying if the middleware is ready
 let middlewarePromise = null;
 const activeAnonymousChatRuns = new Set();
 
-export function buildRateLimiterIdentity(req, isAuthenticated) {
-  if (isAuthenticated && req && req.sessionID) {
-    return { key: `auth:${req.sessionID}`, keyType: 'auth' };
+// Passport sets req.user only after deserializeUser accepts an active account
+// (config/passport.js). A passport blob left on the session is not enough:
+// counting it would grant the signed-in quota and skip the anonymous limits.
+function accountId(user) {
+  const id = user?.userId;
+  if (typeof id !== 'string') return null;
+  const trimmed = id.trim();
+  if (!trimmed || trimmed.length > 128) return null;
+  return trimmed;
+}
+
+/**
+ * The bucket one request is charged to.
+ * Signed in: the account, so a new session for the same account stays in the
+ * same bucket. Anonymous: the browser (hashed fingerprint, else session id).
+ * The client chooses both, so that bucket only shares capacity fairly between
+ * well-behaved browsers. An anonymous chat run is also charged to the
+ * site-wide budget (chargesAnonymousBudget), which no client can reset.
+ */
+export function buildRateLimiterIdentity(req) {
+  const userId = accountId(req?.user);
+  if (userId) {
+    return { key: `user:${userId}`, keyType: 'auth', authenticated: true, chargesAnonymousBudget: false };
   }
+
+  const anonymous = { authenticated: false, chargesAnonymousBudget: isChatGraphRun(req) };
 
   const visitorId = req?.session?.visitorId;
   if (visitorId) {
-    return { key: `visitor:${visitorId}`, keyType: 'visitor' };
+    return { ...anonymous, key: `visitor:${visitorId}`, keyType: 'visitor' };
   }
 
   if (req && req.sessionID) {
-    return { key: `session:${req.sessionID}`, keyType: 'session' };
+    return { ...anonymous, key: `session:${req.sessionID}`, keyType: 'session' };
   }
 
   if (req && req.ip) {
-    return { key: `ip:${req.ip}`, keyType: 'ip' };
+    return { ...anonymous, key: `ip:${req.ip}`, keyType: 'ip' };
   }
 
-  return { key: 'unknown', keyType: 'unknown' };
+  return { ...anonymous, key: 'unknown', keyType: 'unknown' };
 }
 
+// Exactly one refused request per window sees the count at budget + 1: Redis
+// increments atomically, and in memory each server task keeps its own count.
+// So this logs and alerts once per window with no extra state. Fire and
+// forget: the refusal must not wait on, or fail because of, the email.
+function reportFirstAnonymousBudgetRefusal(rej, limiter) {
+  if (typeof rej?.consumedPoints !== 'number' || rej.consumedPoints !== limiter.points + 1) return;
+  const details = { budget: limiter.points, windowMinutes: limiter.duration / 60 };
+  console.warn('[RateLimiter] Anonymous chat budget used up; anonymous chat runs are refused until the window resets', details);
+  import('../services/SystemHealthMonitor.js')
+    .then(({ default: monitor }) => monitor.sendAnonymousChatBudgetAlert(details))
+    .catch((err) => {
+      console.error('[RateLimiter] Anonymous chat budget alert failed', { message: err?.message });
+    });
+}
+
+// Lower-cased because Express routes are case-insensitive by default: without
+// it, /API/CHAT/CHAT-GRAPH-RUN reached the chat handler with no run lock and no
+// budget charge. server/server.js also turns on case-sensitive routing; this
+// check must not depend on that (AIA-003).
 function isChatGraphRun(req) {
-  return req?.method === 'POST' && String(req.originalUrl || req.url || '').includes('/api/chat/chat-graph-run');
+  return req?.method === 'POST'
+    && String(req.originalUrl || req.url || '').toLowerCase().includes('/api/chat/chat-graph-run');
 }
 
 async function acquireAnonymousChatRun({ req, key, persistence, redisClient }) {
@@ -126,16 +186,20 @@ async function buildMiddlewareInternal() {
 
   let publicLimiter;
   let authenticatedLimiter;
+  let anonymousBudgetLimiter;
   let redisClient;
 
   // Track current configuration so we can hot-swap when settings change
+  const initialConfig = getRateLimiterConfig();
   let currentConfig = {
     persistence,
     publicCapacity,
     publicRefill,
     authenticatedCapacity,
     authenticatedRefill,
-    singleAnonymousChatRunEnabled: getRateLimiterConfig().singleAnonymousChatRunEnabled
+    singleAnonymousChatRunEnabled: initialConfig.singleAnonymousChatRunEnabled,
+    anonymousChatRunBudget: initialConfig.anonymousChatRunBudget,
+    anonymousChatRunBudgetWindowMinutes: initialConfig.anonymousChatRunBudgetWindowMinutes
   };
 
   // Helper to calculate duration based on capacity and refill rate (tokens/min)
@@ -150,9 +214,12 @@ async function buildMiddlewareInternal() {
     let newRedisClient = redisClient;
     let newPublicLimiter;
     let newAuthenticatedLimiter;
+    let newAnonymousBudgetLimiter;
 
     const publicDuration = calculateDuration(currentConfig.publicCapacity, currentConfig.publicRefill);
     const authenticatedDuration = calculateDuration(currentConfig.authenticatedCapacity, currentConfig.authenticatedRefill);
+    const anonymousBudgetPoints = positiveNumber(currentConfig.anonymousChatRunBudget, DEFAULT_ANONYMOUS_CHAT_RUN_BUDGET);
+    const anonymousBudgetDuration = positiveNumber(currentConfig.anonymousChatRunBudgetWindowMinutes, DEFAULT_ANONYMOUS_CHAT_RUN_BUDGET_WINDOW_MINUTES) * 60;
 
     if (currentConfig.persistence === 'redis') {
       const redisUrl = _getSetting(['redis.url', 'REDIS_URL']) || process.env.REDIS_URL || 'redis://127.0.0.1:6379';
@@ -177,6 +244,13 @@ async function buildMiddlewareInternal() {
         keyPrefix: 'aianswers:rl:authenticated',
         useRedisPackage: true,
       });
+      newAnonymousBudgetLimiter = new RateLimiterRedis({
+        storeClient: newRedisClient,
+        points: anonymousBudgetPoints,
+        duration: anonymousBudgetDuration,
+        keyPrefix: 'aianswers:rl:anon-budget',
+        useRedisPackage: true,
+      });
     } else {
       newPublicLimiter = new RateLimiterMemory({
         points: Number.isFinite(currentConfig.publicCapacity) && currentConfig.publicCapacity > 0 ? currentConfig.publicCapacity : 60,
@@ -186,16 +260,24 @@ async function buildMiddlewareInternal() {
         points: Number.isFinite(currentConfig.authenticatedCapacity) && currentConfig.authenticatedCapacity > 0 ? currentConfig.authenticatedCapacity : 300,
         duration: authenticatedDuration
       });
+      // In memory each server task has its own budget, so the site-wide
+      // total is this times the number of tasks. Use Redis in production.
+      newAnonymousBudgetLimiter = new RateLimiterMemory({
+        points: anonymousBudgetPoints,
+        duration: anonymousBudgetDuration
+      });
     }
 
     // Atomically swap in new limiters and client reference
     publicLimiter = newPublicLimiter;
     authenticatedLimiter = newAuthenticatedLimiter;
+    anonymousBudgetLimiter = newAnonymousBudgetLimiter;
     redisClient = newRedisClient;
 
     // Expose for monitoring
     rateLimiters.public = publicLimiter;
     rateLimiters.authenticated = authenticatedLimiter;
+    rateLimiters.anonymousBudget = anonymousBudgetLimiter;
   };
 
   // Assign internal reset hook so other modules can trigger rebuilds
@@ -208,6 +290,8 @@ async function buildMiddlewareInternal() {
     currentConfig.authenticatedCapacity = cfg.authenticatedCapacity;
     currentConfig.authenticatedRefill = cfg.authenticatedRefill;
     currentConfig.singleAnonymousChatRunEnabled = cfg.singleAnonymousChatRunEnabled;
+    currentConfig.anonymousChatRunBudget = cfg.anonymousChatRunBudget;
+    currentConfig.anonymousChatRunBudgetWindowMinutes = cfg.anonymousChatRunBudgetWindowMinutes;
     await buildLimiters();
   };
 
@@ -224,7 +308,9 @@ async function buildMiddlewareInternal() {
         cfg.publicRefill !== currentConfig.publicRefill ||
         cfg.authenticatedCapacity !== currentConfig.authenticatedCapacity ||
         cfg.authenticatedRefill !== currentConfig.authenticatedRefill ||
-        cfg.singleAnonymousChatRunEnabled !== currentConfig.singleAnonymousChatRunEnabled
+        cfg.singleAnonymousChatRunEnabled !== currentConfig.singleAnonymousChatRunEnabled ||
+        cfg.anonymousChatRunBudget !== currentConfig.anonymousChatRunBudget ||
+        cfg.anonymousChatRunBudgetWindowMinutes !== currentConfig.anonymousChatRunBudgetWindowMinutes
       ) {
         // Update config and rebuild.
         currentConfig.persistence = cfg.persistence;
@@ -233,6 +319,8 @@ async function buildMiddlewareInternal() {
         currentConfig.authenticatedCapacity = cfg.authenticatedCapacity;
         currentConfig.authenticatedRefill = cfg.authenticatedRefill;
         currentConfig.singleAnonymousChatRunEnabled = cfg.singleAnonymousChatRunEnabled;
+        currentConfig.anonymousChatRunBudget = cfg.anonymousChatRunBudget;
+        currentConfig.anonymousChatRunBudgetWindowMinutes = cfg.anonymousChatRunBudgetWindowMinutes;
         await internalResetFn();
       }
     } catch (e) {
@@ -243,17 +331,11 @@ async function buildMiddlewareInternal() {
   // Actual middleware function logic
   return async function rateLimit(req, res, next) {
     await ensureLimitersUpToDate();
-    const isAuthenticated = !!(
-      req.user ||
-      (req.session && (
-        (req.session.passport && req.session.passport.user) ||
-        req.session.user
-      ))
-    );
-    const { key, keyType } = buildRateLimiterIdentity(req, isAuthenticated);
+    const { key, keyType, authenticated: isAuthenticated, chargesAnonymousBudget } = buildRateLimiterIdentity(req);
     const limiter = isAuthenticated ? authenticatedLimiter : publicLimiter;
 
     let releaseChatRun = () => {};
+    let refusedByAnonymousBudget = false;
     try {
       if (!isAuthenticated && currentConfig.singleAnonymousChatRunEnabled) {
         const acquired = await acquireAnonymousChatRun({
@@ -273,6 +355,20 @@ async function buildMiddlewareInternal() {
 
       // consume 1 point per request
       const reward = await limiter.consume(key);
+
+      // AIA-003: charged after the caller's own bucket. A point is counted
+      // even when a limiter refuses, so this order keeps a client that is
+      // already over its own limit from draining the shared budget.
+      if (chargesAnonymousBudget) {
+        try {
+          await anonymousBudgetLimiter.consume(ANONYMOUS_CHAT_RUN_BUDGET_KEY);
+        } catch (rej) {
+          refusedByAnonymousBudget = true;
+          reportFirstAnonymousBudgetRefusal(rej, anonymousBudgetLimiter);
+          throw rej;
+        }
+      }
+
       const points = typeof limiter.points === 'number' ? limiter.points : null;
       const duration = typeof limiter.duration === 'number' ? limiter.duration : null;
       const rateLimiterSnapshot = {
@@ -297,7 +393,8 @@ async function buildMiddlewareInternal() {
       res.on?.('finish', releaseOnce);
       res.on?.('close', releaseOnce);
 
-      // console.log(`RateLimiter: allowed request for key=${key} (auth=${isAuthenticated}) remaining=${reward.remainingPoints}`);
+      // Never log `key`: it contains the raw session ID (security review theme 3, AIA-004).
+      // console.log(`RateLimiter: allowed request keyType=${keyType} (auth=${isAuthenticated}) remaining=${reward.remainingPoints}`);
       return next();
     } catch (rej) {
       releaseChatRun();
@@ -307,7 +404,8 @@ async function buildMiddlewareInternal() {
         success: false,
         code: 'RATE_LIMITED',
         message: "Looks like you're using the system a lot. Please wait a few minutes for more capacity.",
-        currentCount: typeof rej?.consumedPoints === 'number' ? rej.consumedPoints : null,
+        // The site-wide anonymous count is not this caller's to see.
+        currentCount: !refusedByAnonymousBudget && typeof rej?.consumedPoints === 'number' ? rej.consumedPoints : null,
         retryAfterSeconds: Math.ceil((rej?.msBeforeNext || 1000) / 1000)
       });
     }

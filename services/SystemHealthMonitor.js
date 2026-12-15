@@ -504,6 +504,73 @@ class SystemHealthMonitor {
     }
   }
 
+  // AIA-003: the site-wide anonymous chat budget (middleware/rate-limiter.js)
+  // is used up, so every anonymous chat run is refused until the window resets.
+  // That is either abuse or real demand outgrowing the setting; either way
+  // someone should know now. Same recipients and error template as the health
+  // alerts. The rate limiter calls this at most once per window.
+  async sendAnonymousChatBudgetAlert({ budget, windowMinutes }, config = this.getHealthConfig()) {
+    if (!config.alertRecipients.length || !config.errorTemplateId) return false;
+
+    const payload = {
+      templateId: config.errorTemplateId,
+      reference: `rate-limit-anonymous-chat-budget-${Date.now()}`,
+      personalisation: {
+        environment: getRuntimeEnvironment(),
+        service: 'anonymous-chat-budget',
+        serviceName: 'AI Answers',
+        cause: 'anonymous-chat-budget',
+        count: String(budget),
+        interval: String(Math.round(windowMinutes * 60)),
+        errorMessage: `All ${budget} anonymous answers allowed per ${windowMinutes} minutes have been used. Anonymous users are refused until the window resets. Signed-in users are not affected.`,
+      },
+    };
+
+    try {
+      await Promise.all(config.alertRecipients.map((email) => this.notifyService.sendEmail({
+        ...payload,
+        email,
+      })));
+      return true;
+    } catch (error) {
+      await this.loggingService.error('Anonymous chat budget alert email failed', 'system', error);
+      return false;
+    }
+  }
+
+  // Issue #2026: today's Canada.ca (Coveo) request quota is used up, so every
+  // search goes to the other provider until midnight UTC. Same recipients and
+  // error template as the anonymous budget alert. CoveoQuotaService calls this
+  // once a day, from the request that uses the last unit.
+  async sendCoveoDailyLimitAlert({ limit }, config = this.getHealthConfig()) {
+    if (!config.alertRecipients.length || !config.errorTemplateId) return false;
+
+    const payload = {
+      templateId: config.errorTemplateId,
+      reference: `coveo-daily-limit-${Date.now()}`,
+      personalisation: {
+        environment: getRuntimeEnvironment(),
+        service: 'canada-ca-search-daily-limit',
+        serviceName: 'AI Answers',
+        cause: 'canada-ca-search-daily-limit',
+        count: String(limit),
+        interval: String(24 * 60 * 60),
+        errorMessage: `All ${limit} Canada.ca search requests allowed today have been used. Until midnight UTC, searches go to the other search provider instead. If that provider also fails, questions are not answered. Raise search.canadaca.dailyLimit to send searches to Canada.ca again.`,
+      },
+    };
+
+    try {
+      await Promise.all(config.alertRecipients.map((email) => this.notifyService.sendEmail({
+        ...payload,
+        email,
+      })));
+      return true;
+    } catch (error) {
+      await this.loggingService.error('Coveo daily limit alert email failed', 'system', error);
+      return false;
+    }
+  }
+
   start() {
     if (this.timer) return;
     this.stopped = false;

@@ -8,7 +8,7 @@ const TOP_N = 20;
 
 // Answer types tracked in the breakdown. `normal` answers are the ones that
 // carry a citation; the other three intentionally don't. Mirrors the answerType
-// values set by the pipeline (see MetricsService.calculateMetrics).
+// values set by the pipeline (see agents/graphs/services/answerService.js).
 const ANSWER_TYPES = ['normal', 'clarifying-question', 'pt-muni', 'not-gc'];
 
 // Top GC pages AI Answers cited, plus an answer-type breakdown. Counts at the
