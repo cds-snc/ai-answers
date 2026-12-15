@@ -1,0 +1,7 @@
+# URLs the scenario URL check skips. One pattern per line, '*' as a wildcard;
+# every pattern matches anywhere in the URL. See .claude/skills/check-urls/SKILL.md.
+
+# IRCC's eTA status check sends automated requests to a queue page
+# (/waiting-room/), so it always looks like a redirect. The link stays in the
+# IRCC scenarios; only the check skips it.
+eta.onlineservices-servicesenligne.apps.cic.gc.ca/eta/applicationQuery

@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.220.1](https://github.com/cds-snc/ai-answers/compare/v1.220.0...v1.220.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* stop the scenario URL check reporting live pages as broken ([2bcce7c](https://github.com/cds-snc/ai-answers/commit/2bcce7c3c3329eab756f598242603c6a43515d09))
+
 ## [1.220.0](https://github.com/cds-snc/ai-answers/compare/v1.219.0...v1.220.0) (2026-12-15)
 
 

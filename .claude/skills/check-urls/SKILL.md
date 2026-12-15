@@ -16,7 +16,22 @@ available web pages. The report has two sections: **Broken** (4xx/5xx,
 timeouts, SSL/DNS errors) and **Redirects** (any 3xx, with the destination).
 A redirect to an error page (e.g. Canada.ca's 302 to `/errors/404.html`) is
 reported as **Broken**, not as a redirect.
-The script exits with code 1 if anything fails, 0 if everything passes.
+Three more sections list URLs that are **not** counted as failures:
+- **Unreachable from CI**: the server never accepted a connection
+  (`UND_ERR_CONNECT_TIMEOUT`). Some government sites drop traffic from outside
+  Canada or from cloud providers such as GitHub's runners. Check them in a browser.
+- **Blocked**: HTTP 403. Some sites (e.g. crtc.gc.ca, lois-laws.justice.gc.ca)
+  refuse every automated request, even from Canada. Check them in a browser.
+- **Minor redirects**: the same page at a slightly different address (trailing
+  slash added or removed, `www.` added or removed, or http upgraded to https).
+  The destination is checked, and the URL is only listed here if it works.
+  A redirect from https to http is never minor; it stays under **Redirects**,
+  flagged as a downgrade, and the https URL should be kept.
+
+A HEAD request is only trusted when it returns 2xx; anything else is confirmed
+with GET, because Canada.ca sometimes answers HEAD for a live page with a 302 to
+its 404 page.
+The script exits with code 1 if anything is broken or redirects, 0 otherwise.
 
 Any URL that doesn't pass is retried twice (after 3s, then 10s) and only reported
 if every attempt fails, because some servers give inconsistent answers under load.
@@ -36,7 +51,8 @@ Optional flags: `--concurrency <n>` (default 8), `--timeout <ms>` (default 20000
 
 After running:
 1. Summarize: URLs checked, number ignored, number broken, number redirecting.
-2. For redirects, suggest the redirect target as the replacement.
+2. For redirects, suggest the redirect target as the replacement, except for a
+   downgrade to http.
 3. For broken links, list file:line and the error. Don't guess replacements.
 4. Note that a 403 or timeout can be a site blocking automated requests rather
    than a dead page; say so rather than calling it dead.
