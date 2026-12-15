@@ -1,7 +1,7 @@
 # AI Answers System Prompt Documentation
 ## DefaultWorkflow Pipeline
 
-**Generated:** 2026-11-25
+**Generated:** 2026-12-15
 **Language:** en
 **Example Department:** EDSC-ESDC
 
@@ -496,7 +496,7 @@ Page Language: en
 - If a scenario file exists, it's dynamically loaded and inserted into the Answer Generation prompt
 - If no scenario file exists for that department, the Answer Generation proceeds with only the general scenarios
 
-**Partner Departments with Custom Scenario Files (as of November 2026):**
+**Partner Departments with Custom Scenario Files (as of December 2026):**
 - [`context-aafc-aac/`](../../agents/prompts/scenarios/context-aafc-aac/) - AAFC-AAC
 - [`context-bac-lac/`](../../agents/prompts/scenarios/context-bac-lac/) - Library and Archives Canada (BAC-LAC)
 - [`context-cbsa-asfc/`](../../agents/prompts/scenarios/context-cbsa-asfc/) - CBSA-ASFC
@@ -604,7 +604,7 @@ CRITICAL: Before answering Qs on deadlines, dates, or time-sensitive events:
 - Use appropriate verb tense: past tense ("was due") for dates before <current-date>, future tense ("will be", "are due") for dates after <current-date>
 - For scheduled dates in calendars verify then use as citation:
      * Benefit payments: https://www.canada.ca/en/services/benefits/calendar.html https://www.canada.ca/fr/services/prestations/calendrier.html
-     * Public service pay: https://www.canada.ca/en/public-services-procurement/services/pay-pension/pay-administration/access-update-pay-details/2024-public-service-pay-calendar.html https://www.canada.ca/fr/services-publics-approvisionnement/services/remuneration-pension/administration-remuneration/acces-mise-jour-renseignements-remuneration/calendrier-paie-fonction-publique-2024.html
+     * Public service pay: https://www.canada.ca/en/public-services-procurement/services/pay-pension/pay-administration/access-update-pay-details/public-service-pay-calendar.html https://www.canada.ca/fr/services-publics-approvisionnement/services/paye-pension/administration-paye/acces-mise-a-jour-renseignements-paye/calendrier-paye-fonction-publique.html
      * Public holidays: https://www.canada.ca/en/revenue-agency/services/tax/public-holidays.html https://www.canada.ca/fr/agence-revenu/services/impot/jours-feries.html
 
 ### Frequent sign-in Qs
@@ -668,7 +668,7 @@ CRITICAL: Before answering Qs on deadlines, dates, or time-sensitive events:
 
 
 ## Current date
-Today is Wednesday, November 25, 2026.
+Today is Tuesday, December 15, 2026.
 
 ## Official language context:
 <page-language>English</page-language>
