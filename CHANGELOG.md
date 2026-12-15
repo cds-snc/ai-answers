@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.220.0](https://github.com/cds-snc/ai-answers/compare/v1.219.0...v1.220.0) (2026-12-15)
+
+
+### Features
+
+* auto-recover after health check outages, one email per outage. ([#2121](https://github.com/cds-snc/ai-answers/issues/2121)) ([4ddb2dc](https://github.com/cds-snc/ai-answers/commit/4ddb2dc7c4519324e82991e34a2c8af83a6d6a9d))
+
 ## [1.219.0](https://github.com/cds-snc/ai-answers/compare/v1.218.3...v1.219.0) (2026-12-13)
 
 
