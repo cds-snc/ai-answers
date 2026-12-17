@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import chatGraphRunHandler, { setNdjsonHeaders, setStreamingHeaders } from '../chat-graph-run.js';
 import ConversationIntegrityService from '../../../services/ConversationIntegrityService.js';
 import { GraphState } from '../../../agents/graphs/graphState.js';
+import { getServiceProfile } from '../../../config/service-profiles.js';
 
 const mocks = vi.hoisted(() => ({
   settingsGet: vi.fn(),
@@ -750,6 +751,13 @@ describe('chatGraphRunHandler history signature', () => {
         { question: 'question', answer: 'done' },
       ])
     );
+  });
+
+  // The client has no copy of the cap: it stops asking once it has this many answers.
+  it('tells the client the chat\'s turn cap', async () => {
+    const result = await runTurn([], 'done');
+
+    expect(result.maxTurns).toBe(getServiceProfile('default').maxTurns);
   });
 
   it('returns a result the client can send back as verified history', async () => {

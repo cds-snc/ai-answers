@@ -94,6 +94,7 @@ const HomePage = ({ lang = "en" }) => {
   });
   const [chatId, setChatId] = useState(reviewChatId || null);
   const [initialMessages, setInitialMessages] = useState([]);
+  const [initialMaxTurns, setInitialMaxTurns] = useState(null);
   const [reviewReferringUrl, setReviewReferringUrl] = useState(null);
   const [chatCreatedAt, setChatCreatedAt] = useState(null);
   const [showWarningNotice] = useState(false); // set to true to turn on warning, message is in locales
@@ -191,6 +192,7 @@ const HomePage = ({ lang = "en" }) => {
               });
             }
           });
+          setInitialMaxTurns(Number.isInteger(data.maxTurns) ? data.maxTurns : null);
           setInitialMessages(msgs.filter(Boolean));
         })
         .catch((err) => {
@@ -297,6 +299,7 @@ const HomePage = ({ lang = "en" }) => {
           lang={lang}
           chatId={chatId}
           initialMessages={initialMessages}
+          initialMaxTurns={initialMaxTurns}
           // Populated whenever ?chat= is present, review=1 or not - a
           // ?chat=X URL with no &review=1 resumes that chatId live
           // (editable), not read-only, so these still matter here even

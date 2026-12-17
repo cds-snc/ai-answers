@@ -29,8 +29,7 @@ const STATUS_ANNOUNCE_THROTTLE_MS = 4000;
 // land back to back.
 const STILL_WORKING_INTERVAL_MS = 6000;
 
-const ChatAppContainer = ({ lang = 'en', chatId, readOnly = false, initialMessages = [], initialReferringUrl = null, clientReferrer = null, chatCreatedAt = null, adminLang = null, targetInteractionId = null, onSessionError = null, onChatIdUpdate = null }) => {
-  const MAX_CONVERSATION_TURNS = 3;
+const ChatAppContainer = ({ lang = 'en', chatId, readOnly = false, initialMessages = [], initialMaxTurns = null, initialReferringUrl = null, clientReferrer = null, chatCreatedAt = null, adminLang = null, targetInteractionId = null, onSessionError = null, onChatIdUpdate = null }) => {
   const MAX_CHAR_LIMIT = 400;
   // `lang` is always the language the transcript itself was actually in -
   // for a live chat it's the current user's own page; in review mode
@@ -152,6 +151,15 @@ const ChatAppContainer = ({ lang = 'en', chatId, readOnly = false, initialMessag
   // shouldn't still pick the department. Real GC URLs are under ~275 characters.
   const departmentToSend = isAdminOrPartner || isGovernmentReferringUrl(pageUrl) ? selectedDepartment : '';
   const [turnCount, setTurnCount] = useState(0);
+  // The chat's turn cap comes from the server with each answer (its service
+  // profile's maxTurns); there is no client copy to drift. A new chat has no
+  // cap until its first answer, and nothing can reach it before then. A
+  // reopened chat (?chat=) gets it with its saved messages.
+  const [maxTurns, setMaxTurns] = useState(initialMaxTurns);
+  useEffect(() => {
+    if (Number.isInteger(initialMaxTurns)) setMaxTurns(initialMaxTurns);
+  }, [initialMaxTurns]);
+  const limitReached = maxTurns !== null && turnCount >= maxTurns;
   const messageIdCounter = useRef(0);
   const [displayStatus, setDisplayStatus] = useState('moderatingQuestion');
   const statusTimeoutRef = useRef(null);
@@ -615,6 +623,9 @@ const ChatAppContainer = ({ lang = 'en', chatId, readOnly = false, initialMessag
         // Capture server-generated chatId (if this was the first request)
         if (interaction?.chatId && onChatIdUpdate) {
           onChatIdUpdate(interaction.chatId);
+        }
+        if (Number.isInteger(interaction?.maxTurns)) {
+          setMaxTurns(interaction.maxTurns);
         }
 
         clearInput();
@@ -1144,7 +1155,8 @@ const ChatAppContainer = ({ lang = 'en', chatId, readOnly = false, initialMessag
         turnCount={turnCount}
         showFeedback={showFeedback}
         displayStatus={displayStatus}
-        MAX_CONVERSATION_TURNS={MAX_CONVERSATION_TURNS}
+        maxTurns={maxTurns}
+        limitReached={limitReached}
         t={t}
         lang={lang}
         adminLang={adminLang || lang}
