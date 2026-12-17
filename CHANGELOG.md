@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.221.0](https://github.com/cds-snc/ai-answers/compare/v1.220.2...v1.221.0) (2026-12-17)
+
+
+### Features
+
+* add copy chat button ([17ec81d](https://github.com/cds-snc/ai-answers/commit/17ec81dd1bb5c10122e3d9d2e1cb52e8940389b3))
+
+
+### Bug Fixes
+
+* omit raw session IDs from error logs and duplicate-key reports ([a98b5dc](https://github.com/cds-snc/ai-answers/commit/a98b5dc3e59b68f43aa4247bb68b03fd4cd5d5da))
+* omit session IDs from integrity error responses and Redis logs ([b6bcc3d](https://github.com/cds-snc/ai-answers/commit/b6bcc3de49521fbe3d1f24fb76570c272d154a26))
+* return a 500 when withProtection checks throw ([5968625](https://github.com/cds-snc/ai-answers/commit/5968625af50fb7a764c115116f75b6f6bcb7cac0))
+
 ## [1.220.2](https://github.com/cds-snc/ai-answers/compare/v1.220.1...v1.220.2) (2026-12-15)
 
 
