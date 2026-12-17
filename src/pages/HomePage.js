@@ -5,7 +5,6 @@ import ChatAppContainer from "../components/chat/ChatAppContainer.js";
 import ChatReviewPage from "./ChatReviewPage.js";
 import {
   GcdsContainer,
-  GcdsDetails,
   GcdsNotice,
   GcdsText,
 } from "@gcds-core/components-react";
@@ -15,6 +14,7 @@ import DataStoreService from "../services/DataStoreService.js";
 import OutageComponent from "../components/OutageComponent.js";
 import { getPath } from "../utils/routes.js";
 import { CanadaCaAccessibleLabel } from "../utils/pronounceCanadaCa.js";
+import PrivacyTermsDetails from "../components/home/PrivacyTermsDetails.js";
 import { getAnswerLanguage } from "../utils/answerLanguage.js";
 import { useHasAnyRole } from "../components/RoleBasedUI.js";
 
@@ -261,28 +261,7 @@ const HomePage = ({ lang = "en" }) => {
         <p className="mb-200">
           {t("homepage.intro.researchOnly")}
         </p>
-        <GcdsDetails
-          detailsTitle={t("homepage.privacy.title")}
-          className="mb-400"
-          tabIndex={0}
-        >
-          <p className="mb-300">{t("homepage.privacy.storage")}</p>
-          <p className="mb-300">{t("homepage.privacy.disclaimer")}</p>
-          <p className="mb-300">{t("homepage.privacy.language")}</p>
-          <p className="mb-300">
-            {t("homepage.privacy.terms")}{" "}
-            <CanadaCaAccessibleLabel
-              as="a"
-              href={
-                lang === "fr"
-                  ? "https://www.canada.ca/fr/transparence/avis.html"
-                  : "https://www.canada.ca/en/transparency/terms.html"
-              }
-              text={t("homepage.privacy.termsLink")}
-              lang={lang}
-            />.
-          </p>
-        </GcdsDetails>
+        <PrivacyTermsDetails t={t} lang={lang} />
         {showWarningNotice && (
           <GcdsNotice
             noticeRole="warning"
