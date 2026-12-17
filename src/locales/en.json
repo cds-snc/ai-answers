@@ -1420,6 +1420,9 @@
     "indigenousLanguageBlocking": {
       "label": "Canadian Indigenous language blocking"
     },
+    "canadaLoginAssistant": {
+      "label": "CanadaLogin assistant mode"
+    },
     "downloadWebPageCache": {
       "title": "Downloaded web pages cache",
       "enabledLabel": "Cache downloaded web pages",

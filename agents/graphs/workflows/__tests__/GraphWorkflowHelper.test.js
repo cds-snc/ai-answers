@@ -316,7 +316,7 @@ describe('GraphWorkflowHelper', () => {
 
             expect(InteractionPersistenceService.persistInteraction).toHaveBeenCalledWith(
                 'c1',
-                { chatId: 'c1', referringUrl: '', rejectedReferrerHost: 'evil.example' },
+                { chatId: 'c1', referringUrl: '', rejectedReferrerHost: 'evil.example', serviceProfileId: 'default' },
                 { userId: 'u' },
             );
         });
@@ -325,6 +325,19 @@ describe('GraphWorkflowHelper', () => {
             await helper.persistInteraction({ chatId: 'c1', referringUrl: 'https://example.com/' }, null);
 
             expect(InteractionPersistenceService.persistInteraction.mock.calls[0][1].rejectedReferrerHost).toBe('');
+        });
+
+        it('saves the service profile from the request context', async () => {
+            await graphRequestContext.run({ serviceProfileId: 'canadalogin' }, () =>
+                helper.persistInteraction({ chatId: 'c1' }, null));
+
+            expect(InteractionPersistenceService.persistInteraction.mock.calls[0][1].serviceProfileId).toBe('canadalogin');
+        });
+
+        it('saves the default profile outside a chat request (e.g. a batch run)', async () => {
+            await helper.persistInteraction({ chatId: 'c1' }, null);
+
+            expect(InteractionPersistenceService.persistInteraction.mock.calls[0][1].serviceProfileId).toBe('default');
         });
     });
 });

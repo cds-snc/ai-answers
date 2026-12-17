@@ -104,9 +104,10 @@ describe('GraphClient', () => {
 
     // The server passes the graph only GRAPH_INPUT_FIELDS
     // (agents/graphs/graphInput.js) and silently drops anything else.
-    // historySignature and visitorId are read by the session middleware, not the graph.
+    // historySignature and visitorId are read by the session middleware, and
+    // requestedServiceProfile by chat-graph-run, not the graph.
     const sentInput = JSON.parse(mockFetch.mock.calls[0][1].body).input;
-    const readBeforeGraph = ['historySignature', 'visitorId'];
+    const readBeforeGraph = ['historySignature', 'visitorId', 'requestedServiceProfile'];
     for (const key of Object.keys(sentInput).filter((k) => !readBeforeGraph.includes(k))) {
       expect(GRAPH_INPUT_FIELDS, `input field "${key}"`).toContain(key);
     }
@@ -120,6 +121,31 @@ describe('GraphClient', () => {
         sequence: 1,
       })
     );
+  });
+
+  it('sends the requested service profile for the server to check', async () => {
+    const encoded = new TextEncoder();
+    const reader = {
+      read: vi
+        .fn()
+        .mockResolvedValueOnce({ done: false, value: encoded.encode('event: result\ndata: {"answer":{"answerType":"normal","content":"done"}}\n\n') })
+        .mockResolvedValueOnce({ done: true, value: undefined }),
+      cancel: vi.fn().mockResolvedValue(undefined),
+    };
+    mockFetch.mockResolvedValue({
+      ok: true,
+      headers: { get: vi.fn(() => 'text/event-stream; charset=utf-8') },
+      body: { getReader: () => reader },
+    });
+
+    const client = new GraphClient('GenericGraph');
+    await client.processResponse(
+      'chat-1', 'question', 'message-1', [], 'en', '', '', 'gpt-5',
+      () => {}, () => {}, 'google', null, null, 'canadalogin'
+    );
+
+    const sentInput = JSON.parse(mockFetch.mock.calls[0][1].body).input;
+    expect(sentInput.requestedServiceProfile).toBe('canadalogin');
   });
 
   it('parses NDJSON status events and resolves the final result', async () => {

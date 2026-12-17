@@ -4,6 +4,7 @@ import React from 'react';
 import { render, waitFor, cleanup, act } from '@testing-library/react';
 import ChatAppContainer from '../ChatAppContainer';
 import { ChatWorkflowService } from '../../../services/ChatWorkflowService';
+import { usePageContext } from '../../../hooks/usePageParam';
 
 // The turn cap comes from the server with each answer (the chat's service
 // profile); the client keeps no copy of it.
@@ -45,6 +46,7 @@ async function askAndGetAnswer() {
 describe('ChatAppContainer - turn cap', () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        vi.mocked(usePageContext).mockReturnValue({ url: '', department: '', mode: '' });
         latestProps = null;
     });
     afterEach(cleanup);
@@ -53,6 +55,18 @@ describe('ChatAppContainer - turn cap', () => {
         render(<ChatAppContainer lang="en" chatId="abc" />);
         expect(latestProps.maxTurns).toBeNull();
         expect(latestProps.limitReached).toBe(false);
+    });
+
+    // The page's ?mode= only asks; the server decides the profile and its cap.
+    it('sends the page\'s ?mode= with the question', async () => {
+        vi.mocked(usePageContext).mockReturnValue({ url: '', department: '', mode: 'canadalogin' });
+        vi.mocked(ChatWorkflowService.processResponse).mockResolvedValue(answerWithCap(10));
+        render(<ChatAppContainer lang="en" chatId="abc" />);
+
+        await askAndGetAnswer();
+
+        await waitFor(() => expect(ChatWorkflowService.processResponse).toHaveBeenCalledTimes(1));
+        expect(vi.mocked(ChatWorkflowService.processResponse).mock.calls[0].at(-1)).toBe('canadalogin');
     });
 
     it('takes the cap from the answer', async () => {

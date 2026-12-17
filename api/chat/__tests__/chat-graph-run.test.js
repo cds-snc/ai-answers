@@ -423,6 +423,85 @@ describe('chatGraphRunHandler transport setting', () => {
     expect(mocks.streamInput.serviceProfileId).toBe('default');
   });
 
+  describe('service profile', () => {
+    const LOGIN_REFERRER = 'https://auth.login-connexion.canada.ca/';
+    const overrideSettings = (overrides) => {
+      const base = mocks.settingsGet.getMockImplementation();
+      mocks.settingsGet.mockImplementation((key) => (Object.hasOwn(overrides, key) ? overrides[key] : base(key)));
+    };
+    const withAssistantSetting = (value) => overrideSettings({ 'canadaLoginAssistant.enabled': value });
+    const canadaLoginRequest = () => {
+      const req = createRequest();
+      req.body.input.requestedServiceProfile = 'canadalogin';
+      req.body.input.referringUrl = LOGIN_REFERRER;
+      return req;
+    };
+
+    it('grants canadalogin to a chat that asks for it from CanadaLogin, and runs its workflow', async () => {
+      mockSettingsTransport('sse');
+      overrideSettings({ 'canadaLoginAssistant.enabled': 'true', 'workflow.default': 'GenericWithQAGraph' });
+      setupGraphStream();
+
+      await chatGraphRunHandler(canadaLoginRequest(), createResponse());
+
+      expect(mocks.streamInput.serviceProfileId).toBe('canadalogin');
+      expect(mocks.streamInput).not.toHaveProperty('requestedServiceProfile');
+      expect(mocks.getGraphApp).toHaveBeenLastCalledWith('GenericGraph');
+      expect(mocks.store.serviceProfileId).toBe('canadalogin');
+    });
+
+    it('runs the profile\'s workflow even when an admin picked another', async () => {
+      mockSettingsTransport('sse');
+      withAssistantSetting('true');
+      setupGraphStream();
+      const req = canadaLoginRequest();
+      req.user = { userId: 'admin-1', role: 'admin' };
+      req.isAuthenticated = () => true;
+      req.body.graph = 'GenericWithQAGraph';
+
+      await chatGraphRunHandler(req, createResponse());
+
+      expect(mocks.getGraphApp).toHaveBeenLastCalledWith('GenericGraph');
+    });
+
+    it('gives default when the setting is off', async () => {
+      mockSettingsTransport('sse');
+      withAssistantSetting('false');
+      setupGraphStream();
+
+      await chatGraphRunHandler(canadaLoginRequest(), createResponse());
+
+      expect(mocks.streamInput.serviceProfileId).toBe('default');
+    });
+
+    it('gives default to a chat that asks for it from another site', async () => {
+      mockSettingsTransport('sse');
+      withAssistantSetting('true');
+      setupGraphStream();
+      const req = canadaLoginRequest();
+      req.body.input.referringUrl = 'https://www.canada.ca/en.html';
+
+      await chatGraphRunHandler(req, createResponse());
+
+      expect(mocks.streamInput.serviceProfileId).toBe('default');
+    });
+
+    it('applies the profile\'s turn cap', async () => {
+      mockSettingsTransport('sse');
+      withAssistantSetting('true');
+      setupGraphStream();
+      const req = canadaLoginRequest();
+      req.body.input.conversationHistory = Array.from({ length: 9 }, (_v, i) => [
+        { sender: 'user', text: `q${i}` },
+        { sender: 'ai', interaction: { answer: { content: `a${i}` } } },
+      ]).flat();
+
+      await chatGraphRunHandler(req, createResponse());
+
+      expect(mocks.streamInput.serviceProfileId).toBe('canadalogin');
+    });
+  });
+
   describe('turn cap', () => {
     const turnsOfHistory = (n) => Array.from({ length: n }, (_v, i) => [
       { sender: 'user', text: `q${i + 1}` },

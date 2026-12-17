@@ -51,6 +51,9 @@ export const InteractionPersistenceService = {
 
         if (!chat) {
             chat = new Chat();
+            // The profile the chat started with. It's checked again on every
+            // turn, but a dashboard filters on how the chat began.
+            chat.serviceProfileId = interaction.serviceProfileId || 'default';
         }
         chat.chatId = chatId;
         chat.aiProvider = interaction.selectedAI;
