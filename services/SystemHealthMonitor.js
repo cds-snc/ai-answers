@@ -9,24 +9,39 @@ import {
 } from './ConnectivityService.js';
 
 /*
- * System health strategy:
- * - While the site is available, poll on the slower interval to limit health-check traffic.
- * - The first failed dependency probe opens a confirmation window and switches future polls
- *   to the fast interval. Successful probes do not clear that window; failures age out only
- *   when they leave the configured rolling failure window.
- * - If failures for a dependency reach the threshold inside the window, auto-disable mode
- *   marks the site unavailable and sends the outage template. When auto-disable is off, the
- *   site stays available and the error template is sent instead.
- * - While the site is unavailable, polling uses the existing exponential backoff. Once the
- *   site is available again and the failure window has cooled off, polling returns to slow.
+ * System health strategy (plain-language version: docs/architecture/system-health-monitor.md):
+ * - Normally, check every dependency on the slow interval to limit health-check traffic.
+ * - A failed check switches to the fast interval to confirm it. A passing check clears that
+ *   dependency's failures, so fast checking stops as soon as everything passes again.
+ * - When one dependency fails `threshold` checks in a row inside the failure window, an
+ *   incident opens. With auto-disable on, the site is set unavailable and the outage template
+ *   is sent; with it off, the site stays up and the error template is sent. One email per
+ *   incident, never one per failing check.
+ * - During an incident, checks run on the fast interval for OUTAGE_FAST_CHECK_MS, then on the
+ *   normal interval. After RECOVERY_PASSES cycles in a
+ *   row where every enabled check passes, the incident closes: the site is set back to
+ *   available (only if the monitor disabled it) and a "recovered" email goes out on the error
+ *   template.
+ * - Which outage the monitor caused is kept in memory. If the server restarts during an
+ *   outage, or a person changes siteStatus, a person decides when the site comes back.
  */
 const DEFAULT_THRESHOLD = 5;
-const DEFAULT_WINDOW_SECONDS = 5;
-const DEFAULT_INTERVAL_SECONDS = 1;
-const DEFAULT_WINDOW_MS = DEFAULT_WINDOW_SECONDS * 1000;
-const DEFAULT_INTERVAL_MS = DEFAULT_INTERVAL_SECONDS * 1000;
+const DEFAULT_WINDOW_MINUTES = 5;
+const DEFAULT_INTERVAL_MINUTES = 30;
+const DEFAULT_FAST_INTERVAL_SECONDS = 30;
+const MS_PER_MINUTE = 60_000;
+const DEFAULT_WINDOW_MS = DEFAULT_WINDOW_MINUTES * MS_PER_MINUTE;
+const DEFAULT_INTERVAL_MS = DEFAULT_INTERVAL_MINUTES * MS_PER_MINUTE;
+const RECOVERY_PASSES = 2;
+// Check on the fast interval for this long after an outage starts, then on the normal
+// interval. Short outages recover within minutes; a long one doesn't use up the
+// Canada.ca daily search limit (every search check is a real search).
+const OUTAGE_FAST_CHECK_MS = 30 * MS_PER_MINUTE;
 const SITE_STATUS_KEY = 'siteStatus';
+const AVAILABLE_STATUS = 'available';
 const UNAVAILABLE_STATUS = 'unavailable';
+// Sent as ((status)) to the error template, which serves both kinds of email.
+const EMAIL_STATUS = { ERROR: 'error', RECOVERED: 'recovered' };
 
 const HEALTH_SETTING_KEYS = {
   enabled: 'systemHealth.enabled',
@@ -134,8 +149,8 @@ class SystemHealthMonitor {
     this.dependencyChecks = dependencyChecks;
     this.failures = new Map();
     this.timer = null;
-    this.activeOutageCategory = null;
-    this.unavailableBackoffExponent = 0;
+    // { category, siteDisabledByMonitor, passingCycles } while an outage is open.
+    this.incident = null;
     this.confirmingOutageActive = false;
     this.isRunningCycle = false;
     this.stopped = false;
@@ -168,32 +183,36 @@ class SystemHealthMonitor {
   }
 
   getHealthConfig() {
-    const failureWindowSeconds = parsePositiveInteger(
-      this.readSetting(HEALTH_SETTING_KEYS.failureWindowMinutes, DEFAULT_WINDOW_SECONDS),
-      DEFAULT_WINDOW_SECONDS
+    const failureWindowMinutes = parsePositiveInteger(
+      this.readSetting(HEALTH_SETTING_KEYS.failureWindowMinutes, DEFAULT_WINDOW_MINUTES),
+      DEFAULT_WINDOW_MINUTES
     );
-    const intervalSeconds = parsePositiveInteger(
-      this.readSetting(HEALTH_SETTING_KEYS.intervalMinutes, DEFAULT_INTERVAL_SECONDS),
-      DEFAULT_INTERVAL_SECONDS
+    const intervalMinutes = parsePositiveInteger(
+      this.readSetting(HEALTH_SETTING_KEYS.intervalMinutes, DEFAULT_INTERVAL_MINUTES),
+      DEFAULT_INTERVAL_MINUTES
     );
     const fastIntervalSeconds = parsePositiveInteger(
-      this.readSetting(HEALTH_SETTING_KEYS.fastIntervalSeconds, 30),
-      30
+      this.readSetting(HEALTH_SETTING_KEYS.fastIntervalSeconds, DEFAULT_FAST_INTERVAL_SECONDS),
+      DEFAULT_FAST_INTERVAL_SECONDS
     );
     const threshold = parsePositiveInteger(
       this.readSetting(HEALTH_SETTING_KEYS.failureThreshold, this.defaultThreshold),
       this.defaultThreshold
     );
 
+    const fastIntervalMs = fastIntervalSeconds * 1000;
+
     return {
       enabled: this.toBoolean(this.readSetting(HEALTH_SETTING_KEYS.enabled, 'false'), false),
       threshold,
-      windowSeconds: failureWindowSeconds,
-      windowMs: failureWindowSeconds * 1000,
-      intervalSeconds,
-      intervalMs: intervalSeconds * 1000,
+      windowMinutes: failureWindowMinutes,
+      // Never shorter than a full run of threshold fast checks, or failures would age out
+      // before the count could reach the threshold and no outage would ever be detected.
+      windowMs: Math.max(failureWindowMinutes * MS_PER_MINUTE, threshold * fastIntervalMs),
+      intervalMinutes,
+      intervalMs: intervalMinutes * MS_PER_MINUTE,
       fastIntervalSeconds,
-      fastIntervalMs: fastIntervalSeconds * 1000,
+      fastIntervalMs,
       checks: {
         [CATEGORY.DATABASE]: this.toBoolean(this.readSetting(HEALTH_SETTING_KEYS.databaseEnabled, 'true'), true),
         [CATEGORY.SEARCH]: this.toBoolean(this.readSetting(HEALTH_SETTING_KEYS.searchEnabled, 'true'), true),
@@ -258,8 +277,18 @@ class SystemHealthMonitor {
       return { statusChanged: false, skipped: true, reason: 'disabled' };
     }
 
-    if (this.readSetting(SITE_STATUS_KEY, 'available') === 'available') {
-      this.activeOutageCategory = null;
+    const siteStatus = String(this.readSetting(SITE_STATUS_KEY, AVAILABLE_STATUS));
+    // A person turned the site back on during an outage the monitor caused: their decision.
+    // Count from zero, so the site only goes down again after a new run of failures.
+    if (this.incident?.siteDisabledByMonitor && siteStatus !== UNAVAILABLE_STATUS) {
+      this.incident = null;
+      this.failures.clear();
+    }
+    // An outage the monitor didn't act on (auto-disable was off, or the site was already
+    // unavailable) must not stop auto-disable once it is on and the site is up again.
+    if (this.incident && !this.incident.siteDisabledByMonitor
+      && config.autoDisableOnError && siteStatus !== UNAVAILABLE_STATUS) {
+      this.incident = null;
     }
 
     const checkResults = new Map();
@@ -273,6 +302,9 @@ class SystemHealthMonitor {
           message: failure.message || `${category} connectivity failure`,
           source: 'probe',
         }, config.windowMs);
+      } else {
+        // A passing check ends the confirmation: only failures in a row count.
+        this.failures.delete(category);
       }
     }
 
@@ -285,44 +317,66 @@ class SystemHealthMonitor {
       if (failureWindowState.count > 0) {
         activeFailureCategories.push(category);
       }
-      if (failureWindowState.count < config.threshold) continue;
-      if (config.autoDisableOnError) {
-        this.confirmingOutageActive = false;
-        this.logDevelopmentCheckStates(checkResults, failureWindowStates, activeFailureCategories, config, now);
-        await this.markUnavailable(category, failureWindowState.count, config);
-        return { statusChanged: true, category, count: failureWindowState.count };
+    }
+    this.confirmingOutageActive = activeFailureCategories.length > 0;
+    this.logDevelopmentCheckStates(checkResults, failureWindowStates, activeFailureCategories, config, now);
+
+    if (this.incident) {
+      return this.advanceIncident(activeFailureCategories.length === 0, config);
+    }
+
+    for (const category of activeFailureCategories) {
+      const { count } = failureWindowStates.get(category);
+      if (count < config.threshold) continue;
+
+      if (config.autoDisableOnError && siteStatus !== UNAVAILABLE_STATUS) {
+        await this.markUnavailable(category, count, config, now);
+        return { statusChanged: true, category, count };
       }
 
-      this.confirmingOutageActive = true;
-      this.logDevelopmentCheckStates(checkResults, failureWindowStates, activeFailureCategories, config, now);
-      await this.sendErrorEmail(category, failureWindowState.count, this.getLatestFailure(category), config);
+      // Auto-disable is off, or a person already set the site unavailable.
+      this.incident = { category, siteDisabledByMonitor: false, passingCycles: 0, openedAt: now };
+      await this.sendErrorEmail(category, count, this.getLatestFailure(category), config);
       await this.loggingService.error('System health monitor detected failure without disabling site', 'system', {
         category,
-        count: failureWindowState.count,
+        count,
         windowMs: config.windowMs,
       });
       return { statusChanged: false };
     }
-    this.confirmingOutageActive = activeFailureCategories.length > 0;
-    this.logDevelopmentCheckStates(checkResults, failureWindowStates, activeFailureCategories, config, now);
     return { statusChanged: false };
   }
 
-  getNextRunDelay(config = this.getHealthConfig()) {
+  async advanceIncident(allChecksPassed, config) {
+    if (!allChecksPassed) {
+      this.incident.passingCycles = 0;
+      return { statusChanged: false };
+    }
+
+    this.incident.passingCycles += 1;
+    if (this.incident.passingCycles < RECOVERY_PASSES) {
+      return { statusChanged: false };
+    }
+
+    const { category, siteDisabledByMonitor } = this.incident;
+    this.incident = null;
+    if (siteDisabledByMonitor) {
+      await this.markAvailable(category);
+    }
+    await this.sendRecoveredEmail(category, siteDisabledByMonitor, config);
+    return { statusChanged: siteDisabledByMonitor, recovered: true, category };
+  }
+
+  getNextRunDelay(config = this.getHealthConfig(), now = Date.now()) {
     const baseDelay = Number.isFinite(config.intervalMs) && config.intervalMs > 0
       ? config.intervalMs
       : this.defaultIntervalMs;
-    const siteStatus = String(this.readSetting(SITE_STATUS_KEY, 'available'));
-
-    if (siteStatus !== UNAVAILABLE_STATUS) {
-      this.unavailableBackoffExponent = 0;
-      return this.confirmingOutageActive && Number.isFinite(config.fastIntervalMs) && config.fastIntervalMs > 0
-        ? config.fastIntervalMs
-        : baseDelay;
-    }
-
-    this.unavailableBackoffExponent = Math.min(this.unavailableBackoffExponent + 1, 8);
-    return baseDelay * (2 ** this.unavailableBackoffExponent);
+    const inEarlyOutage = this.incident && now - this.incident.openedAt < OUTAGE_FAST_CHECK_MS;
+    // Once an outage is open, only its age decides: failing checks don't keep it on fast.
+    const useFast = this.incident ? inEarlyOutage : this.confirmingOutageActive;
+    return useFast && Number.isFinite(config.fastIntervalMs) && config.fastIntervalMs > 0
+      ? config.fastIntervalMs
+      : baseDelay;
   }
 
   async evaluate(now = Date.now()) {
@@ -358,13 +412,11 @@ class SystemHealthMonitor {
     config,
     now = Date.now()
   ) {
-    const siteStatus = String(this.readSetting(SITE_STATUS_KEY, 'available'));
+    const siteStatus = String(this.readSetting(SITE_STATUS_KEY, AVAILABLE_STATUS));
     const categoryFailureWindowState = failureWindowState || this.getFailureWindowState(category, now, config.windowMs);
-    const nextPollingTier = siteStatus === UNAVAILABLE_STATUS
-      ? 'unavailable-backoff'
-      : activeFailureCategories.length > 0
-        ? 'fast'
-        : 'slow';
+    const nextPollingTier = this.incident
+      ? 'outage'
+      : activeFailureCategories.length > 0 ? 'fast' : 'slow';
 
     console.log('[SystemHealthMonitor] dependency check', {
       category,
@@ -372,6 +424,7 @@ class SystemHealthMonitor {
       siteStatus,
       pollingTier: nextPollingTier,
       confirmingOutageActive: activeFailureCategories.length > 0,
+      incidentCategory: this.incident?.category || null,
       categoryHasOpenFailures: categoryFailureWindowState.count > 0,
       activeFailureCategories,
       failureCount: categoryFailureWindowState.count,
@@ -379,8 +432,8 @@ class SystemHealthMonitor {
       newestFailureAgeSeconds: categoryFailureWindowState.newestFailureAgeSeconds,
       failureWindowRemainingSeconds: categoryFailureWindowState.failureWindowRemainingSeconds,
       threshold: config.threshold,
-      windowSeconds: config.windowSeconds,
-      intervalSeconds: config.intervalSeconds,
+      windowMinutes: config.windowMinutes,
+      intervalMinutes: config.intervalMinutes,
       fastIntervalSeconds: config.fastIntervalSeconds,
       autoDisableOnError: config.autoDisableOnError,
     });
@@ -411,37 +464,47 @@ class SystemHealthMonitor {
     }
   }
 
-  async markUnavailable(category, count, config = this.getHealthConfig()) {
-    const previousSiteStatus = this.readSetting(SITE_STATUS_KEY, 'available');
-    const wasUnavailable = String(previousSiteStatus) === UNAVAILABLE_STATUS;
-    if (!this.activeOutageCategory) {
-      this.activeOutageCategory = category;
-    }
+  async markUnavailable(category, count, config = this.getHealthConfig(), now = Date.now()) {
+    const previousSiteStatus = this.readSetting(SITE_STATUS_KEY, AVAILABLE_STATUS);
+    this.incident = { category, siteDisabledByMonitor: true, passingCycles: 0, openedAt: now };
     this.confirmingOutageActive = false;
-    const outageCategory = this.activeOutageCategory || category;
-    if (!wasUnavailable) {
-      this.settingsService.cache[SITE_STATUS_KEY] = UNAVAILABLE_STATUS;
+    this.settingsService.cache[SITE_STATUS_KEY] = UNAVAILABLE_STATUS;
 
-      try {
-        await this.settingsService.set(SITE_STATUS_KEY, UNAVAILABLE_STATUS, {
-          actorEmail: 'System health monitor',
-          source: 'system',
-          previousValue: previousSiteStatus,
-          metadata: { category: outageCategory, count, windowMs: config.windowMs },
-        });
-      } catch (error) {
-        await this.loggingService.error('Failed to persist siteStatus unavailable', 'system', error);
-      }
+    try {
+      await this.settingsService.set(SITE_STATUS_KEY, UNAVAILABLE_STATUS, {
+        actorEmail: 'System health monitor',
+        source: 'system',
+        previousValue: previousSiteStatus,
+        metadata: { category, count, windowMs: config.windowMs },
+      });
+    } catch (error) {
+      await this.loggingService.error('Failed to persist siteStatus unavailable', 'system', error);
     }
 
     await this.loggingService.error('System health monitor set site unavailable', 'system', {
-      category: outageCategory,
+      category,
       count,
       windowMs: config.windowMs,
     });
 
-    const latestFailure = this.getLatestFailure(outageCategory) || this.getLatestFailure(category);
-    await this.sendOutageEmail(outageCategory, count, latestFailure, config);
+    await this.sendOutageEmail(category, count, this.getLatestFailure(category), config);
+  }
+
+  async markAvailable(category) {
+    this.settingsService.cache[SITE_STATUS_KEY] = AVAILABLE_STATUS;
+
+    try {
+      await this.settingsService.set(SITE_STATUS_KEY, AVAILABLE_STATUS, {
+        actorEmail: 'System health monitor',
+        source: 'system',
+        previousValue: UNAVAILABLE_STATUS,
+        metadata: { category, recovered: true, passingCycles: RECOVERY_PASSES },
+      });
+    } catch (error) {
+      await this.loggingService.error('Failed to persist siteStatus available', 'system', error);
+    }
+
+    await this.loggingService.info('System health monitor set site available after recovery', 'system', { category });
   }
 
   getLatestFailure(category) {
@@ -491,6 +554,7 @@ class SystemHealthMonitor {
         count: String(count),
         interval: String(Math.round(config.windowMs / 1000)),
         errorMessage: failure?.message || `${category} connectivity failure`,
+        status: EMAIL_STATUS.ERROR,
       },
     };
 
@@ -501,6 +565,37 @@ class SystemHealthMonitor {
       })));
     } catch (error) {
       await this.loggingService.error('System health error email failed', 'system', error);
+    }
+  }
+
+  async sendRecoveredEmail(category, siteWasDisabled, config = this.getHealthConfig()) {
+    if (!config.alertRecipients.length || !config.errorTemplateId) return;
+
+    const siteNote = siteWasDisabled
+      ? 'The site has been set back to available.'
+      : 'The site status was not changed.';
+    const payload = {
+      templateId: config.errorTemplateId,
+      reference: `system-health-recovered-${category}-${Date.now()}`,
+      personalisation: {
+        environment: getRuntimeEnvironment(),
+        service: category,
+        serviceName: 'AI Answers',
+        cause: category,
+        count: String(RECOVERY_PASSES),
+        interval: String(Math.round(config.fastIntervalMs / 1000)),
+        errorMessage: `The ${category} check has passed ${RECOVERY_PASSES} times in a row. ${siteNote}`,
+        status: EMAIL_STATUS.RECOVERED,
+      },
+    };
+
+    try {
+      await Promise.all(config.alertRecipients.map((email) => this.notifyService.sendEmail({
+        ...payload,
+        email,
+      })));
+    } catch (error) {
+      await this.loggingService.error('System health recovered email failed', 'system', error);
     }
   }
 
@@ -523,6 +618,7 @@ class SystemHealthMonitor {
         count: String(budget),
         interval: String(Math.round(windowMinutes * 60)),
         errorMessage: `All ${budget} anonymous answers allowed per ${windowMinutes} minutes have been used. Anonymous users are refused until the window resets. Signed-in users are not affected.`,
+        status: EMAIL_STATUS.ERROR,
       },
     };
 
@@ -534,6 +630,40 @@ class SystemHealthMonitor {
       return true;
     } catch (error) {
       await this.loggingService.error('Anonymous chat budget alert email failed', 'system', error);
+      return false;
+    }
+  }
+
+  // Issue #2026: today's Canada.ca (Coveo) request quota is used up, so every
+  // search goes to the other provider until midnight UTC. Same recipients and
+  // error template as the anonymous budget alert. CoveoQuotaService calls this
+  // once a day, from the request that uses the last unit.
+  async sendCoveoDailyLimitAlert({ limit }, config = this.getHealthConfig()) {
+    if (!config.alertRecipients.length || !config.errorTemplateId) return false;
+
+    const payload = {
+      templateId: config.errorTemplateId,
+      reference: `coveo-daily-limit-${Date.now()}`,
+      personalisation: {
+        environment: getRuntimeEnvironment(),
+        service: 'canada-ca-search-daily-limit',
+        serviceName: 'AI Answers',
+        cause: 'canada-ca-search-daily-limit',
+        count: String(limit),
+        interval: String(24 * 60 * 60),
+        errorMessage: `All ${limit} Canada.ca search requests allowed today have been used. Until midnight UTC, searches go to the other search provider instead. If that provider also fails, questions are not answered. Raise search.canadaca.dailyLimit to send searches to Canada.ca again.`,
+        status: EMAIL_STATUS.ERROR,
+      },
+    };
+
+    try {
+      await Promise.all(config.alertRecipients.map((email) => this.notifyService.sendEmail({
+        ...payload,
+        email,
+      })));
+      return true;
+    } catch (error) {
+      await this.loggingService.error('Coveo daily limit alert email failed', 'system', error);
       return false;
     }
   }
@@ -578,8 +708,7 @@ class SystemHealthMonitor {
 
   reset() {
     this.failures.clear();
-    this.activeOutageCategory = null;
-    this.unavailableBackoffExponent = 0;
+    this.incident = null;
     this.confirmingOutageActive = false;
   }
 }

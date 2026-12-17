@@ -33,7 +33,7 @@ export const departments_FR = [
   },
   {
     "name": "Administration de pilotage du Pacifique Canada",
-    "url": "https://ppa.gc.ca/fr",
+    "url": "https://www.app.gc.ca/",
     "abbrKey": "PPA-APP"
   },
   {
@@ -408,7 +408,7 @@ export const departments_FR = [
   },
   {
     "name": "Commission d'examen de la rémunération des juges",
-    "url": "https://quadcom.gc.ca/pg_JcJc_QC_01-fra.php",
+    "url": "https://quadcom.gc.ca/",
     "abbrKey": "JCBC"
   },
   {
@@ -507,7 +507,7 @@ export const departments_FR = [
     "abbrKey": "CRTC"
   },
   {
-    "name": "Conseil de recherches en sciences et en génie Canada",
+    "name": "Conseil de recherches en sciences naturelles et en génie du Canada",
     "url": "https://nserc-crsng.canada.ca/fr",
     "abbrKey": "NSERC-CRSNG"
   },
@@ -1118,7 +1118,7 @@ export const departments_FR = [
   },
   {
     "name": "Statistique Canada",
-    "url": "https://www.statcan.gc.ca/fra/debut",
+    "url": "https://www.statcan.gc.ca/fr/debut",
     "abbrKey": "StatCan"
   },
      {

@@ -768,7 +768,7 @@ export const departments_EN = [
   },
   {
     "name": "Judicial Compensation and Benefits Commission",
-    "url": "https://quadcom.gc.ca/pg_JcJc_QC_01-eng.php",
+    "url": "https://quadcom.gc.ca/en/",
     "abbrKey": "JCBC"
   },
   {
@@ -892,7 +892,7 @@ export const departments_EN = [
     "abbrKey": "NSC-CNSA"
   },
   {
-    "name": "Natural Sciences and Engineering Research Canada",
+    "name": "Natural Sciences and Engineering Research Council of Canada",
     "url": "https://nserc-crsng.canada.ca/en",
     "abbrKey": "NSERC-CRSNG"
   },
@@ -1098,7 +1098,7 @@ export const departments_EN = [
   },
   {
     "name": "Statistics Canada",
-    "url": "https://www.statcan.gc.ca/eng/start",
+    "url": "https://www.statcan.gc.ca/en/start",
     "abbrKey": "StatCan"
   },
   {

@@ -236,6 +236,20 @@ describe('SettingsService.set field format validation', () => {
     expect(mockFindOneAndUpdate).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['systemHealth.intervalMinutes', '1441', '1440'],
+    ['systemHealth.failureWindowMinutes', '0', '1440'],
+    ['systemHealth.fastIntervalSeconds', '3601', '3600'],
+  ])('rejects an out-of-range health check timing value for %s', async (key, value, max) => {
+    const { SettingsService } = await loadSettingsService();
+
+    await expect(SettingsService.set(key, value)).rejects.toMatchObject({
+      i18nKey: 'settings.validation.wholeNumberRange',
+      i18nValues: { min: '1', max },
+    });
+    expect(mockFindOneAndUpdate).not.toHaveBeenCalled();
+  });
+
   it('accepts a semicolon-separated list of valid emails', async () => {
     const { SettingsService } = await loadSettingsService();
     SettingsService.cache = { 'systemHealth.alertRecipients': '' };

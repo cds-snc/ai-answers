@@ -21,6 +21,7 @@ import ServerDataTable from '../components/admin/ServerDataTable.js';
 import { escapeHtmlAttribute } from '../utils/reviewLink.js';
 import { formatLocaleDate } from '../utils/formatLocaleDate.js';
 import { auditActionLabelKey, formatAuditMetadata } from '../utils/settings/auditHistory.js';
+import { formatNumber } from '../utils/numberFormat.js';
 
 const UNSAVED_WARNING_ANNOUNCE_DELAY_MS = 4000;
 
@@ -69,6 +70,11 @@ const resolveFieldError = (error, t) => {
 };
 
 
+// Plain-language steps under "How health checks work" in the Health checks
+// section. Keep in step with services/SystemHealthMonitor.js and
+// docs/architecture/system-health-monitor.md.
+const HEALTH_HOW_IT_WORKS_STEPS = ['normal', 'fast', 'incident', 'during', 'recovery', 'manual'];
+
 const SETTINGS_LOAD_DEFAULTS = {
   siteStatus: 'available',
   deploymentMode: 'CDS',
@@ -77,6 +83,7 @@ const SETTINGS_LOAD_DEFAULTS = {
   'workflow.default': DEFAULT_WORKFLOW,
   'model.default': 'openai-gpt51',
   'search.default': DEFAULT_SEARCH_PROVIDER,
+  'search.canadaca.dailyLimit': '10000',
   'searchContext.cache.enabled': 'false',
   'searchContext.cache.durationHours': '12',
   'chat.transport': 'sse',
@@ -91,7 +98,7 @@ const SETTINGS_LOAD_DEFAULTS = {
   'systemHealth.errorTemplateId': '',
   'systemHealth.failureThreshold': '5',
   'systemHealth.failureWindowMinutes': '5',
-  'systemHealth.intervalMinutes': '1',
+  'systemHealth.intervalMinutes': '30',
   'systemHealth.fastIntervalSeconds': '30',
   'systemHealth.alertRecipients': '',
   'systemHealth.alertTemplateId': '',
@@ -128,7 +135,8 @@ const SETTINGS_LOAD_KEYS = Object.keys(SETTINGS_LOAD_DEFAULTS);
 const SECTION_KEYS = {
   general: [
     'siteStatus', 'deploymentMode', 'vectorServiceType', 'workflow.default',
-    'chat.transport', 'model.default', 'search.default', 'guardrail.indigenousLanguageBlocking', 'site.baseUrl',
+    'chat.transport', 'model.default', 'search.default', 'search.canadaca.dailyLimit',
+    'guardrail.indigenousLanguageBlocking', 'site.baseUrl',
   ],
   cache: ['searchContext.cache.enabled', 'searchContext.cache.durationHours', 'downloadWebPage.cache.enabled', 'downloadWebPage.cache.durationHours'],
   health: [
@@ -189,6 +197,7 @@ const FIELD_META = {
   'downloadWebPage.cache.durationHours': { fieldId: 'download-web-page-cache-duration-hours', labelKey: 'settings.downloadWebPageCache.durationHoursLabel' },
   'model.default': { fieldId: 'default-model', labelKey: 'settings.defaultModel.label' },
   'search.default': { fieldId: 'default-search-provider', labelKey: 'settings.defaultSearchProvider.label' },
+  'search.canadaca.dailyLimit': { fieldId: 'canadaca-daily-limit', labelKey: 'settings.canadaCaDailyLimit.label' },
   'searchContext.cache.enabled': { fieldId: 'search-context-cache-enabled', labelKey: 'settings.searchContextCache.enabledLabel' },
   'searchContext.cache.durationHours': { fieldId: 'search-context-cache-duration-hours', labelKey: 'settings.searchContextCache.durationHoursLabel' },
   'guardrail.indigenousLanguageBlocking': { fieldId: 'indigenous-language-blocking', labelKey: 'settings.indigenousLanguageBlocking.label' },
@@ -261,6 +270,10 @@ const SettingsPage = ({ lang = 'en' }) => {
   // Default model setting — decoupled from workflow so model upgrades are a Settings change
   const [defaultModel, setDefaultModel] = useState('openai-gpt51');
   const [defaultSearchProvider, setDefaultSearchProvider] = useState(DEFAULT_SEARCH_PROVIDER);
+  const [canadaCaDailyLimit, setCanadaCaDailyLimit] = useState('10000');
+  // Today's Canada.ca request count; null until loaded, and stays null if the
+  // read fails (the line is informational, so it is simply left out).
+  const [canadaCaUsedToday, setCanadaCaUsedToday] = useState(null);
   const [searchContextCacheEnabled, setSearchContextCacheEnabled] = useState('false');
   const [searchContextCacheDurationHours, setSearchContextCacheDurationHours] = useState('12');
   const [clearingSearchCache, setClearingSearchCache] = useState(false);
@@ -282,8 +295,8 @@ const SettingsPage = ({ lang = 'en' }) => {
   const [healthAutoDisableOnError, setHealthAutoDisableOnError] = useState('true');
   const [healthErrorTemplateId, setHealthErrorTemplateId] = useState('');
   const [healthFailureThreshold, setHealthFailureThreshold] = useState(5);
-  const [healthFailureWindowSeconds, setHealthFailureWindowSeconds] = useState(5);
-  const [healthIntervalSeconds, setHealthIntervalSeconds] = useState(1);
+  const [healthFailureWindowMinutes, setHealthFailureWindowMinutes] = useState(5);
+  const [healthIntervalMinutes, setHealthIntervalMinutes] = useState(30);
   const [healthFastIntervalSeconds, setHealthFastIntervalSeconds] = useState(30);
   const [healthAlertRecipients, setHealthAlertRecipients] = useState('');
   const [healthAlertTemplateId, setHealthAlertTemplateId] = useState('');
@@ -421,6 +434,12 @@ const SettingsPage = ({ lang = 'en' }) => {
     }
   };
 
+  useEffect(() => {
+    DataStoreService.getSearchUsage()
+      .then(({ used }) => setCanadaCaUsedToday(used))
+      .catch(() => {});
+  }, []);
+
   // TODO(follow-up, pre-existing): this mount-time load and a field's own
   // onChange (below, e.g. setDefaultWorkflow(v) via stageChange) both call
   // setDefaultWorkflow with no sequencing between them. A slow initial GET
@@ -442,6 +461,7 @@ const SettingsPage = ({ lang = 'en' }) => {
       setDefaultWorkflow(allowedWorkflows.includes(defaultWorkflowSetting) ? defaultWorkflowSetting : DEFAULT_WORKFLOW);
       setDefaultModel(settings['model.default'] || AVAILABLE_MODELS[0].value);
       setDefaultSearchProvider(SEARCH_PROVIDER_VALUES.includes(settings['search.default']) ? settings['search.default'] : DEFAULT_SEARCH_PROVIDER);
+      setCanadaCaDailyLimit(String(settings['search.canadaca.dailyLimit'] ?? '10000'));
       setSearchContextCacheEnabled(String(settings['searchContext.cache.enabled'] ?? 'false'));
       setSearchContextCacheDurationHours(String(settings['searchContext.cache.durationHours'] ?? '12'));
       setChatTransport(['sse', 'ndjson'].includes(settings['chat.transport']) ? settings['chat.transport'] : 'sse');
@@ -455,8 +475,8 @@ const SettingsPage = ({ lang = 'en' }) => {
       setHealthAutoDisableOnError(String(settings['systemHealth.autoDisableOnError'] ?? 'true'));
       setHealthErrorTemplateId(settings['systemHealth.errorTemplateId'] ?? '');
       setHealthFailureThreshold(Number(settings['systemHealth.failureThreshold']));
-      setHealthFailureWindowSeconds(Number(settings['systemHealth.failureWindowMinutes']));
-      setHealthIntervalSeconds(Number(settings['systemHealth.intervalMinutes']));
+      setHealthFailureWindowMinutes(Number(settings['systemHealth.failureWindowMinutes']));
+      setHealthIntervalMinutes(Number(settings['systemHealth.intervalMinutes']));
       setHealthFastIntervalSeconds(Number(settings['systemHealth.fastIntervalSeconds']));
       setHealthAlertRecipients(settings['systemHealth.alertRecipients'] ?? '');
       setHealthAlertTemplateId(settings['systemHealth.alertTemplateId'] ?? '');
@@ -860,6 +880,36 @@ const SettingsPage = ({ lang = 'en' }) => {
             ))}
           </select>
 
+            {fieldErrors['search.canadaca.dailyLimit'] && (
+              <FeedbackInlineError id="canadaca-daily-limit-error" message={fieldErrors['search.canadaca.dailyLimit']} announce={false} />
+            )}
+          <label htmlFor="canadaca-daily-limit" className="filter-label display-block mt-200">
+            {t('settings.canadaCaDailyLimit.label')}
+          </label>
+          <p id="canadaca-daily-limit-hint" className="field-hint">
+            {t('settings.canadaCaDailyLimit.description')}
+            {canadaCaUsedToday !== null && (
+              <> {t('settings.canadaCaDailyLimit.usedToday').replace('{used}', () => formatNumber(canadaCaUsedToday, lang))}</>
+            )}
+          </p>
+          <input
+            id="canadaca-daily-limit"
+            className="filter-input"
+            type="number"
+            min="1"
+            step="1"
+            value={canadaCaDailyLimit}
+            onChange={(e) => { const v = e.target.value; setCanadaCaDailyLimit(v); stageChange('search.canadaca.dailyLimit', v); }}
+            onBlur={() => {
+              // 0 isn't a valid limit, so a cleared field goes back to the default.
+              if (canadaCaDailyLimit === '') { setCanadaCaDailyLimit('10000'); stageChange('search.canadaca.dailyLimit', '10000'); }
+            }}
+            disabled={sectionSaving.general}
+            aria-describedby={fieldErrors['search.canadaca.dailyLimit']
+              ? 'canadaca-daily-limit-hint canadaca-daily-limit-error'
+              : 'canadaca-daily-limit-hint'}
+          />
+
             {fieldErrors['guardrail.indigenousLanguageBlocking'] && (
               <FeedbackInlineError id="indigenous-language-blocking-error" message={fieldErrors['guardrail.indigenousLanguageBlocking']} announce={false} />
             )}
@@ -1008,6 +1058,15 @@ const SettingsPage = ({ lang = 'en' }) => {
         <summary>{t('settings.health.title')}</summary>
         <div className="settings-form-width">
         <p className="mb-400">{t('settings.health.description')}</p>
+
+        <details className="mb-400">
+          <summary>{t('settings.health.howItWorks.title')}</summary>
+          <ol className="mt-200">
+            {HEALTH_HOW_IT_WORKS_STEPS.map((step) => (
+              <li key={step}>{t(`settings.health.howItWorks.${step}`)}</li>
+            ))}
+          </ol>
+        </details>
 
           {fieldErrors['systemHealth.enabled'] && (
             <FeedbackInlineError id="health-enabled-error" message={fieldErrors['systemHealth.enabled']} announce={false} />
@@ -1166,9 +1225,10 @@ const SettingsPage = ({ lang = 'en' }) => {
           className="filter-input"
           type="number"
           min="1"
-          value={healthFailureWindowSeconds}
-          onChange={(e) => { const v = e.target.value; setHealthFailureWindowSeconds(v); stageChange('systemHealth.failureWindowMinutes', v); }}
-          onBlur={() => defaultEmptyNumberOnBlur(healthFailureWindowSeconds, setHealthFailureWindowSeconds, 'systemHealth.failureWindowMinutes')}
+          max="1440"
+          value={healthFailureWindowMinutes}
+          onChange={(e) => { const v = e.target.value; setHealthFailureWindowMinutes(v); stageChange('systemHealth.failureWindowMinutes', v); }}
+          onBlur={() => defaultEmptyNumberOnBlur(healthFailureWindowMinutes, setHealthFailureWindowMinutes, 'systemHealth.failureWindowMinutes')}
           disabled={sectionSaving.health}
           aria-describedby={fieldErrors['systemHealth.failureWindowMinutes'] ? 'health-failure-window-error' : undefined}
         />
@@ -1184,9 +1244,10 @@ const SettingsPage = ({ lang = 'en' }) => {
           className="filter-input"
           type="number"
           min="1"
-          value={healthIntervalSeconds}
-          onChange={(e) => { const v = e.target.value; setHealthIntervalSeconds(v); stageChange('systemHealth.intervalMinutes', v); }}
-          onBlur={() => defaultEmptyNumberOnBlur(healthIntervalSeconds, setHealthIntervalSeconds, 'systemHealth.intervalMinutes')}
+          max="1440"
+          value={healthIntervalMinutes}
+          onChange={(e) => { const v = e.target.value; setHealthIntervalMinutes(v); stageChange('systemHealth.intervalMinutes', v); }}
+          onBlur={() => defaultEmptyNumberOnBlur(healthIntervalMinutes, setHealthIntervalMinutes, 'systemHealth.intervalMinutes')}
           disabled={sectionSaving.health}
           aria-describedby={fieldErrors['systemHealth.intervalMinutes'] ? 'health-interval-error' : undefined}
         />
@@ -1202,6 +1263,7 @@ const SettingsPage = ({ lang = 'en' }) => {
           className="filter-input"
           type="number"
           min="1"
+          max="3600"
           value={healthFastIntervalSeconds}
           onChange={(e) => { const v = e.target.value; setHealthFastIntervalSeconds(v); stageChange('systemHealth.fastIntervalSeconds', v); }}
           onBlur={() => defaultEmptyNumberOnBlur(healthFastIntervalSeconds, setHealthFastIntervalSeconds, 'systemHealth.fastIntervalSeconds')}

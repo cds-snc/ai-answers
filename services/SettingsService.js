@@ -72,13 +72,30 @@ const isPositiveWholeNumber = (value) => {
   return Number.isInteger(number) && number >= 1;
 };
 
+// Health check timing (services/SystemHealthMonitor.js). The upper bounds keep
+// every delay far below setTimeout's limit (~24.8 days), past which it fires
+// after 1 ms and the monitor would check in a tight loop.
+const wholeNumberInRange = (min, max) => (value) => {
+  const number = Number(value);
+  return Number.isInteger(number) && number >= min && number <= max
+    ? null
+    : { i18nKey: 'settings.validation.wholeNumberRange', i18nValues: { min: String(min), max: String(max) } };
+};
+
 const FIELD_VALIDATORS = {
+  'systemHealth.intervalMinutes': wholeNumberInRange(1, 1440),
+  'systemHealth.failureWindowMinutes': wholeNumberInRange(1, 1440),
+  'systemHealth.fastIntervalSeconds': wholeNumberInRange(1, 3600),
   // AIA-003: 0 or a negative would otherwise be swapped for the default without
   // a word (middleware/rate-limiter.js), and a fraction is not a count.
   'session.anonymousChatRunBudget': (value) => (
     isPositiveWholeNumber(value) ? null : { i18nKey: 'settings.validation.positiveWholeNumber' }
   ),
   'session.anonymousChatRunBudgetWindowMinutes': (value) => (
+    isPositiveWholeNumber(value) ? null : { i18nKey: 'settings.validation.positiveWholeNumber' }
+  ),
+  // Daily Canada.ca (Coveo) request cap, services/CoveoQuotaService.js.
+  'search.canadaca.dailyLimit': (value) => (
     isPositiveWholeNumber(value) ? null : { i18nKey: 'settings.validation.positiveWholeNumber' }
   ),
   'searchContext.cache.durationHours': (value) => {
@@ -147,6 +164,8 @@ const SETTING_DEFAULTS = {
   'workflow.default': DEFAULT_WORKFLOW,
   'model.default': 'openai-gpt51',
   'search.default': DEFAULT_SEARCH_PROVIDER,
+  // Same value as DEFAULT_COVEO_DAILY_LIMIT in services/CoveoQuotaService.js.
+  'search.canadaca.dailyLimit': '10000',
   'searchContext.cache.enabled': 'false',
   'searchContext.cache.durationHours': '12',
   'chat.transport': 'sse',
@@ -161,7 +180,7 @@ const SETTING_DEFAULTS = {
   'systemHealth.autoDisableOnError': 'true',
   'systemHealth.failureThreshold': '5',
   'systemHealth.failureWindowMinutes': '5',
-  'systemHealth.intervalMinutes': '1',
+  'systemHealth.intervalMinutes': '30',
   'systemHealth.fastIntervalSeconds': '30',
   'systemHealth.alertRecipients': '',
   'systemHealth.alertTemplateId': '',

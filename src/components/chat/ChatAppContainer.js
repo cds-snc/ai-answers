@@ -16,6 +16,7 @@ import { getCitationUrl } from '../../utils/getCitationUrl.js';
 import { getAnswerLanguage, toLangAttr } from '../../utils/answerLanguage.js';
 import { useHasAnyRole } from '../RoleBasedUI.js';
 import { isGovernmentReferringUrl } from '../../utils/chat/referringUrl.js';
+import { answerSentencesByParagraph, extractSentences } from '../../utils/chat/answerCopyText.js';
 
 // Minimum gap between real-backend-status live-region announcements, so a
 // fast-moving backend can't fire several in rapid succession — see the
@@ -27,35 +28,6 @@ const STATUS_ANNOUNCE_THROTTLE_MS = 4000;
 // which shares this clock with the throttled effect above so the two can't
 // land back to back.
 const STILL_WORKING_INTERVAL_MS = 6000;
-
-// Utility functions go here, before the component
-const decodeHTMLEntities = (text) => {
-  const entities = {
-    '&nbsp;': '\u00A0',  // Non-breaking space
-    '&amp;': '&',
-    '&lt;': '<',
-    '&gt;': '>',
-    '&quot;': '"',
-    '&#39;': "'",
-    '&apos;': "'",
-  };
-
-  let decoded = text;
-  Object.entries(entities).forEach(([entity, char]) => {
-    decoded = decoded.split(entity).join(char);
-  });
-  return decoded;
-};
-
-const extractSentences = (paragraph) => {
-  const sentenceRegex = /<s-?\d+>(.*?)<\/s-?\d+>/g;
-  const sentences = [];
-  let match;
-  while ((match = sentenceRegex.exec(paragraph)) !== null) {
-    sentences.push(match[1].trim());
-  }
-  return sentences.length > 0 ? sentences : [paragraph];
-};
 
 const ChatAppContainer = ({ lang = 'en', chatId, readOnly = false, initialMessages = [], initialReferringUrl = null, clientReferrer = null, chatCreatedAt = null, adminLang = null, targetInteractionId = null, onSessionError = null, onChatIdUpdate = null }) => {
   const MAX_CONVERSATION_TURNS = 3;
@@ -759,6 +731,26 @@ const ChatAppContainer = ({ lang = 'en', chatId, readOnly = false, initialMessag
             // ignore logging errors
           }
 
+          // Every search provider failed (SearchContextService's
+          // SearchUnavailableError): the question is not answered without
+          // search results. Shown as a message, not the outage page, because
+          // a search outage can be brief and the next question may work.
+          if (error?.name === 'SearchUnavailableError') {
+            const outageMessageId = messageIdCounter.current++;
+            setMessages(prevMessages => [
+              ...prevMessages,
+              {
+                id: outageMessageId,
+                text: safeT('outage.message'),
+                sender: 'system',
+                error: true,
+              }
+            ]);
+            clearInput();
+            setIsLoading(false);
+            return;
+          }
+
           // Handle session availability errors (503)
           if (error.message?.includes('status=503')) {
             if (typeof onSessionError === 'function') {
@@ -870,19 +862,9 @@ const ChatAppContainer = ({ lang = 'en', chatId, readOnly = false, initialMessag
 
   const formatAIResponse = useCallback((aiService, message) => {
     const messageId = message.id;
-    // Prefer paragraphs, fallback to sentences, fallback to empty array
-    let contentArr = [];
-    if (message.interaction && message.interaction.answer) {
-      if (Array.isArray(message.interaction.answer.paragraphs) && message.interaction.answer.paragraphs.length > 0) {
-        contentArr = message.interaction.answer.paragraphs.map(paragraph =>
-          paragraph.replace(/<translated-question>.*?<\/translated-question>/g, '')
-        );
-      } else if (Array.isArray(message.interaction.answer.sentences) && message.interaction.answer.sentences.length > 0) {
-        contentArr = message.interaction.answer.sentences;
-      }
-    }
-    // Updated citation logic
-    const answer = message.interaction?.answer || {};
+    // Sentences per paragraph, blanks already dropped — shared with the Copy
+    // button (answerCopyText.js) so the copied text matches the screen.
+    const paragraphs = answerSentencesByParagraph(message.interaction?.answer);
     // displayUrl is the citation URL to show and use for analytics
     const displayUrl = getCitationUrl(message.interaction);
     // interactionId is the message id (client-side userMessageId)
@@ -890,23 +872,13 @@ const ChatAppContainer = ({ lang = 'en', chatId, readOnly = false, initialMessag
     const answerLang = toLangAttr(getAnswerLanguage(message.interaction));
     return (
       <div className="ai-message-content">
-        {contentArr.map((content, index) => {
-          // If using paragraphs, split into sentences; if using sentences, just display
-          const rawSentences = (answer.paragraphs && Array.isArray(answer.paragraphs))
-            ? extractSentences(content)
-            : [content];
-          // Drop blanks: an empty <s-N></s-N> tag (translation collapsed a sentence) or a
-          // paragraph left empty after the <translated-question> strip above would otherwise
-          // render as an empty <p>.
-          const sentences = rawSentences.filter(
-            (sentence) => typeof sentence === 'string' && sentence.trim()
-          );
-          return sentences.map((sentence, sentenceIndex) => (
+        {paragraphs.map((sentences, index) =>
+          sentences.map((sentence, sentenceIndex) => (
             <p key={`${messageId}-p${index}-s${sentenceIndex}`} className="ai-sentence" lang={answerLang}>
-              {decodeHTMLEntities(sentence)}
+              {sentence}
             </p>
-          ));
-        })}
+          ))
+        )}
         {displayUrl && (
           <>
             <hr className="citation-divider" aria-hidden="true" />
@@ -1185,6 +1157,7 @@ const ChatAppContainer = ({ lang = 'en', chatId, readOnly = false, initialMessag
         thankYouMessageId={thankYouMessageId}
         onThankYouDismissed={handleThankYouDismissed}
         reappearedFeedback={reappearedFeedback}
+        announceToLiveRegion={announceToLiveRegion}
       />
       {/* Panels are rendered inline after each AI message in ChatInterface when in readOnly mode. */}
       <div
