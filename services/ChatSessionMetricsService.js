@@ -2,7 +2,7 @@ import { SessionState } from '../models/sessionState.js';
 import dbConnect from '../api/db/db-connect.js';
 import { getRateLimiterConfig } from '../middleware/rate-limiter.js';
 import { SettingsService } from './SettingsService.js';
-import { sessionLogId } from '../middleware/session-log-id.js';
+import { errorLogFields, sessionLogId } from '../middleware/session-log-id.js';
 
 class ChatSessionMetricsService {
   constructor() {
@@ -184,7 +184,7 @@ class ChatSessionMetricsService {
                 { $set: { status: 'expired' } }
             );
         } catch (e) {
-            console.error('Error in session archival/cleanup (mongo)', e);
+            console.error('Error in session archival/cleanup (mongo)', errorLogFields(e));
         }
     }
   }
@@ -220,7 +220,7 @@ class ChatSessionMetricsService {
             );
         }
       } catch (e) {
-        console.error('Error flushing metrics', e);
+        console.error('Error flushing metrics', errorLogFields(e));
       }
     }
     
@@ -242,7 +242,7 @@ class ChatSessionMetricsService {
         for (const d of docs) bucketMap.set(d.sessionId, d);
       }
     } catch (e) {
-      console.error('[ChatSessionMetricsService] getSummary - failed to load session documents', e);
+      console.error('[ChatSessionMetricsService] getSummary - failed to load session documents', errorLogFields(e));
     }
     for (const [sessionId, v] of this.metricsBuffer.entries()) {
       // Determine if session is authenticated (prefer persisted value)
