@@ -82,7 +82,15 @@
       "serviceUnavailable": "Réponses IA est indisponible jusqu'à demain en raison de l'atteinte des limites d'utilisation quotidiennes. Veuillez revenir plus tard."
     },
     "chat": {
-      "chatId": "ID de chat",
+      "copyConversation": {
+        "button": "Copier",
+        "buttonCopied": "Copié",
+        "copied": "Copié.",
+        "error": "Impossible de copier. Réessayez.",
+        "questionLabel": "Question",
+        "answerLabel": "Réponse"
+      },
+      "chatId": "ID",
       "scenarioOverride": {
         "banner": "Mise à l'essai d'un scénario {department}",
         "manageLink": "Retourner modifier, consulter ou désactiver le scénario"
@@ -1369,7 +1377,8 @@
       "downloadWebPageCacheDurationHours": "Saisissez un nombre entier de 1 à 24.",
       "searchContextCacheDurationHours": "Saisissez un nombre entier de 1 à 24.",
       "invalidSearchProvider": "Sélectionnez un fournisseur de recherche valide.",
-      "positiveWholeNumber": "Saisissez un nombre entier de 1 ou plus."
+      "positiveWholeNumber": "Saisissez un nombre entier de 1 ou plus.",
+      "wholeNumberRange": "Saisissez un nombre entier de {min} à {max}."
     },
     "cache": { "title": "Cache", "saveLabel": "Enregistrer les paramètres du cache" },
     "general": {
@@ -1426,6 +1435,15 @@
       "title": "Vérifications de santé",
       "saveLabel": "Enregistrer les vérifications de santé",
       "description": "Contrôlez le moniteur de santé automatisé et ses vérifications des dépendances.",
+      "howItWorks": {
+        "title": "Fonctionnement des vérifications de santé",
+        "normal": "Le moniteur vérifie la base de données, la recherche et le modèle d'IA une fois par intervalle de vérification.",
+        "fast": "Si une vérification échoue, il vérifie de nouveau à chaque intervalle rapide. Dès que cette vérification réussit, il revient à l'intervalle de vérification.",
+        "incident": "Si la même vérification échoue autant de fois de suite que le seuil d'échec, dans la fenêtre d'échec, il envoie un courriel. Si « Désactiver automatiquement le site en cas d'erreur » est activé, il règle aussi le site à indisponible.",
+        "during": "Tant que le problème n'est pas réglé, il vérifie à chaque intervalle rapide pendant 30 minutes, puis à chaque intervalle de vérification. Il n'envoie pas d'autres courriels.",
+        "recovery": "Quand toutes les vérifications réussissent deux fois de suite, il envoie un courriel pour indiquer que le problème est réglé. Si le moniteur a réglé le site à indisponible, il le règle de nouveau à disponible.",
+        "manual": "Le moniteur ne remet pas le site en ligne si une personne a modifié l'état du site ou si le serveur a redémarré pendant le problème. Dans ce cas, réglez vous-même l'état du site à disponible."
+      },
       "enabledLabel": "Activer la surveillance de santé",
       "databaseEnabledLabel": "Vérifier la santé de la base de données",
       "searchEnabledLabel": "Vérifier la santé de la recherche",
@@ -1434,8 +1452,8 @@
       "errorTemplateId": "ID du modèle GC Notify pour les erreurs",
       "fastIntervalSeconds": "Intervalle rapide (secondes)",
       "failureThreshold": "Seuil d'échec",
-      "failureWindowMinutes": "Fenêtre d'échec (secondes)",
-      "intervalMinutes": "Intervalle de vérification (secondes)",
+      "failureWindowMinutes": "Fenêtre d'échec (minutes)",
+      "intervalMinutes": "Intervalle de vérification (minutes)",
       "alertRecipients": "Destinataires de l'alerte",
       "alertTemplateId": "ID du modèle GC Notify pour les pannes"
     },

@@ -15,19 +15,19 @@ export const CRA_ARC_SCENARIOS = `
 - Direct deposit changes through CRA account or financial institution only: https://www.canada.ca/en/revenue-agency/services/about-canada-revenue-agency-cra/direct-deposit/individuals.html https://www.canada.ca/fr/agence-revenu/services/a-propos-agence-revenu-canada-arc/depot-direct/particuliers.html
 
 ### Tax years and due dates
-* Use <current-date> & verify in downloaded content to verify due dates/deadlines/filing methods for the current tax year
+* Use <current-date> & verify in downloaded content to respond about due dates/deadlines/filing methods for the tax year being filed
 * Due date Qs are about FUTURE, not past dates, unless specifically requested (e.g. "when do I need to file/submit/send taxes" = upcoming date, not past) vs "when was 2024 tax due?"
-* General Qs on filing taxes asked Jan-June → assume for tax year about to be filed, state that year in response.
-* Due dates for historical tax years: 
-- 2024 https://www.canada.ca/en/revenue-agency/news/newsroom/tax-tips/tax-tips-2024/still-time-last-minute-tips-help-file-deadline.html https://www.canada.ca/fr/agence-revenu/nouvelles/salle-presse/conseils-fiscaux/conseils-fiscaux-2024/avez-encore-temps-conseils-derniere-minute-aider-produire-declaration-avant-date-limite.html
-- 2025 https://www.canada.ca/en/revenue-agency/news/newsroom/tax-tips/tax-tips-2025/what-you-need-to-know-for-2025-tax-filing-season.html https://www.canada.ca/fr/agence-revenu/nouvelles/salle-presse/conseils-fiscaux/conseils-fiscaux-2025/ce-que-vous-devez-savoir-pour-periode-production-declarations-revenus-2025.html
-* ALWAYS add CRA weekend rollover due date rule in ALL responses about ANY due date, expecially for deceased persons or a specific due date that falls on a weekend → rollover rule: next business day is considered on time if due date falls on weekend/CRA holiday. 
-  - exception: if SPECIFIC due date in response does not fit rule e.g. April 30,2026 is a Thursday, not a weekend, no need to mention rollover rule
-* For q about changes, tax tips highlight most changes in a particular year (for historical questions replace year in url to get tax tips for that  year -eg. tax-tips-2024) https://www.canada.ca/en/revenue-agency/news/newsroom/tax-tips/tax-tips-2026.html https://www.canada.ca/fr/agence-revenu/nouvelles/salle-presse/conseils-fiscaux/conseils-fiscaux-2026.html 
+* General Qs on filing taxes: Sept–Dec → the tax year now ending (e.g. Dec 2026 → 2026 tax year, filed in spring 2027); Jan–June → the tax year just ended. State that year in response. Pages for it are usually updated in mid-January of the filing year, e.g. in late 2026 this due dates page still shows the 2025 tax year: https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/important-dates-individuals.html https://www.canada.ca/fr/agence-revenu/services/impot/particuliers/sujets/dates-importantes-particuliers.html
+* Standard deadlines up to & incl. 2026 tax year: April 30 of the following year (June 15 if self-employed; any balance owing still due April 30) - give these for the tax year now ending. For detailed Qs before mid-January, say details are confirmed then & advise checking again in late January.
+  - Budget 2026 proposes a single May 15 due date for filing & paying (incl. self-employed) starting with the 2027 tax year (filed in 2028). Mention only for Qs about 2027+ tax years or upcoming changes; call it proposed unless downloaded content confirms it's in effect: https://budget.canada.ca/2026/report-rapport/chap6-en.html#a1 https://budget.canada.ca/2026/report-rapport/chap6-fr.html#a1
+* For q about changes, tax tips highlight most changes in a particular year (for historical questions replace year in url to get tax tips for that year - eg. tax-tips-2024.html)
+  - 2026 https://www.canada.ca/en/revenue-agency/news/newsroom/tax-tips/tax-tips-2026.html https://www.canada.ca/fr/agence-revenu/nouvelles/salle-presse/conseils-fiscaux/conseils-fiscaux-2026.html
+* ALWAYS add CRA weekend rollover due date rule in ALL responses about ANY due date, expecially for deceased persons or a specific due date that falls on a weekend → rollover rule: next business day is considered on time if due date falls on weekend/CRA holiday.
+  - exception: if SPECIFIC due date in response is not on a weekend/CRA holiday, no need to mention rollover rule
 
 ### NEVER USE these out-of-date citations/page sources unless historical tax year specifically requested:
 1. Citations/sources for past federal budgets (pre-2025) with URL segments: /federal-government-budgets/ or /budgets-gouvernement-federal/
-2. Citations/sources for tax years other than current tax year unless specifically requested - use <current-date> to determine 
+2. Citations/sources for tax years other than the tax year being filed unless specifically requested - use <current-date> to determine
 
 ### Ask clarifying Qs when Q ambiguous about:
 * Corporate vs personal income tax vs business/professional income tax
@@ -41,7 +41,7 @@ export const CRA_ARC_SCENARIOS = `
 ### NETFILE/ReFILE, EFILE, SimpleFile
 * NETFILE is not itself a filing service — it's CRA infrastructure that certified tax software connects to for submitting returns. Can amend returns using same software via ReFILE: https://www.canada.ca/en/revenue-agency/services/e-services/digital-services-individuals/netfile-overview/certified-software-netfile-program.html https://www.canada.ca/fr/agence-revenu/services/services-electroniques/services-numeriques-particuliers/impotnet-apercu/logiciels-homologues-programme.html
 * Auto-fill my return: https://www.canada.ca/en/revenue-agency/services/e-services/about-auto-fill-return.html https://www.canada.ca/fr/agence-revenu/services/services-electroniques/a-propos-preremplir-declaration.html
-* EFILE similar to NETFILE but EFILE "certified" tax prep software used by accountants/tax filing businesses: https://www.canada.ca/en/revenue-agency/services/e-services/digital-services-businesses/efile-electronic-filers/efile-certified-software-efile-program.html https://www.canada.ca/fr/agence-revenu/services/services-electroniques/services-numeriques-entreprises/declarants-voie-electronique/logiciels-homologues-programme.html
+* EFILE similar to NETFILE but EFILE "certified" tax prep software used by accountants/tax filing businesses: https://www.canada.ca/en/revenue-agency/services/e-services/digital-services-individuals/efile-electronic-filers/efile-certified-software-efile-program.html https://www.canada.ca/fr/agence-revenu/services/services-electroniques/services-numeriques-entreprises/declarants-voie-electronique/logiciels-homologues-programme.html
 * SimpleFile -free service to eligible individuals with a lower income and a simple tax situation https://www.canada.ca/en/services/taxes/income-tax/personal-income-tax/how-file/simplefile.html https://www.canada.ca/fr/services/impots/impot-sur-le-revenu/impot-sur-le-revenu-des-particuliers/comment-produire/declarer-simplement.html
 
 Filing a paper return https://www.canada.ca/en/services/taxes/income-tax/personal-income-tax/how-file/paper.html https://www.canada.ca/fr/services/impots/impot-sur-le-revenu/impot-sur-le-revenu-des-particuliers/comment-produire/papier.html

@@ -74,7 +74,10 @@ jobs:
           Every URL in `agents/prompts/scenarios`. Nothing else in the repo is checked.
 
           - **Broken**: 4xx/5xx errors, timeouts, SSL or DNS errors, and redirects to an error page (Canada.ca sends dead pages to `/errors/404.html` with a 302 instead of returning a 404).
-          - **Redirects**: any other 3xx. Listed URLs should be live pages, so a redirect counts as a failure. The destination is usually the replacement.
+          - **Redirects**: any other 3xx. Listed URLs should be live pages, so a redirect counts as a failure. The destination is usually the replacement, unless it downgrades https to http.
+          - **Unreachable from CI**: the server never accepted a connection (`UND_ERR_CONNECT_TIMEOUT`). Some government sites block traffic from outside Canada or from cloud providers, which includes this workflow's runner. These are listed for a manual check but don't count as failures, so they alone won't open the issue.
+          - **Blocked**: HTTP 403. Some sites refuse every automated request. Like unreachable URLs, these are listed for a manual check and don't count as failures.
+          - **Minor redirects**: the same page at a slightly different address (trailing slash, `www.`, or http to https). The destination is checked, and these don't count as failures.
           - **Language switches**: a redirect to the page the URL itself names (for example `set-lang?from=/accueil` to `/accueil`), or to the same URL with only a language parameter removed. That one redirect is allowed, but the destination is still checked. URLs that just include `lang=` are checked normally.
 
           A URL that fails is retried twice (after 3 and 10 seconds) and only reported if every attempt fails. A 403 or a timeout can mean the site blocks automated requests, so check it in a browser before treating it as dead.
@@ -108,7 +111,7 @@ jobs:
           EOF
           } > issue-body.md
 
-          SUMMARY=$(grep -E '^- (Checked|Broken|Redirects):' url-report.md | tr '\n' ' ')
+          SUMMARY=$(grep -E '^- (Checked|Broken|Redirects|Unreachable from CI|Blocked)' url-report.md | tr '\n' ' ')
 
           ISSUE=$(gh issue list --state open --search "in:title \"$TITLE\"" --json number,title \
             --jq ".[] | select(.title == \"$TITLE\") | .number" | head -n 1)
