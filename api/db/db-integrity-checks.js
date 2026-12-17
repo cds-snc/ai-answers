@@ -635,7 +635,7 @@ async function databaseIntegrityHandler(req, res) {
       return res.status(400).json({ message: 'Unknown action' });
     } catch (error) {
       console.error('Remove duplicates error:', errorLogFields(error));
-      return res.status(500).json({ message: 'Remove duplicates failed', error: error.message });
+      return res.status(500).json({ message: 'Remove duplicates failed' });
     }
   }
 
@@ -743,7 +743,7 @@ async function databaseIntegrityHandler(req, res) {
     }
   } catch (error) {
     console.error('Integrity checks error:', errorLogFields(error));
-    return res.status(500).json({ message: 'Integrity check failed', error: error.message });
+    return res.status(500).json({ message: 'Integrity check failed' });
   }
 }
 

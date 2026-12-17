@@ -145,4 +145,53 @@ describe('db-integrity-checks duplicateKeys', () => {
       await cleanup();
     }
   });
+
+  // A Mongo error message quotes the stored key. The 500 must keep that text
+  // out of the response; the admin page only reads the static message.
+  function rejectAggregateWithSessionId(sessionId) {
+    const driverError = Object.assign(
+      new Error(`E11000 duplicate key error collection: test.sessionstates index: sessionId_1 dup key: { sessionId: "${sessionId}" }`),
+      { code: 11000 },
+    );
+    const aggregate = vi.spyOn(SessionState, 'aggregate').mockReturnValue({
+      allowDiskUse() { return this; },
+      exec: () => Promise.reject(driverError),
+    });
+    return aggregate;
+  }
+
+  it('does not send the driver message when a check fails', async () => {
+    const aggregate = rejectAggregateWithSessionId(rawSessionId);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const res = await runGet({ check: 'duplicateKeys', limit: '10' });
+
+      expect(res.statusCode).toBe(500);
+      expect(res.payload).toEqual({ message: 'Integrity check failed' });
+      expect(JSON.stringify(res.payload)).not.toContain(rawSessionId);
+      expect(error).toHaveBeenCalledWith('Integrity checks error:', { name: 'Error', code: 11000 });
+      expect(util.inspect(error.mock.calls, { depth: Infinity })).not.toContain(rawSessionId);
+    } finally {
+      aggregate.mockRestore();
+      error.mockRestore();
+    }
+  });
+
+  it('does not send the driver message when removing duplicates fails', async () => {
+    const aggregate = rejectAggregateWithSessionId(rawSessionId);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const res = createRes();
+      await handler(createReq({ action: 'removeDuplicates' }, 'DELETE'), res);
+
+      expect(res.statusCode).toBe(500);
+      expect(res.payload).toEqual({ message: 'Remove duplicates failed' });
+      expect(JSON.stringify(res.payload)).not.toContain(rawSessionId);
+      expect(error).toHaveBeenCalledWith('Remove duplicates error:', { name: 'Error', code: 11000 });
+      expect(util.inspect(error.mock.calls, { depth: Infinity })).not.toContain(rawSessionId);
+    } finally {
+      aggregate.mockRestore();
+      error.mockRestore();
+    }
+  });
 });
