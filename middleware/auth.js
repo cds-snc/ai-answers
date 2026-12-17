@@ -1,3 +1,5 @@
+import { errorLogFields } from './session-log-id.js';
+
 // Simplified auth middleware using Passport
 export const ensureAuthenticated = (req, res, next) => {
   if (req.isAuthenticated()) {
@@ -55,20 +57,35 @@ export const withProtection = (handler, ...middleware) => {
   }
 
   return async (req, res) => {
-    console.log('withProtection wrapper called for:', {
-      path: req.path,
-      method: req.method,
-      middlewareCount: middleware.length
-    });
+    try {
+      console.log('withProtection wrapper called for:', {
+        path: req.path,
+        method: req.method,
+        middlewareCount: middleware.length
+      });
 
-    for (const mw of middleware) {
-      console.log('Executing middleware:', mw.name);
-      const result = await mw(req, res);
-      if (!result) {
-        console.log('Middleware check failed:', mw.name);
-        return;
+      for (const mw of middleware) {
+        console.log('Executing middleware:', mw.name);
+        const result = await mw(req, res);
+        if (!result) {
+          console.log('Middleware check failed:', mw.name);
+          return;
+        }
       }
+    } catch (error) {
+      // Express 4 does not handle a rejected route promise, so a throw from
+      // the sign-in or role check would leave the request hanging. A down
+      // session store fails earlier, in session middleware or
+      // passport.deserializeUser, and does not reach this catch. Name and
+      // code only: a driver message can contain the session id.
+      console.error('Sign-in check failed:', errorLogFields(error));
+      if (!res.headersSent) {
+        res.status(500).json({ message: 'Server error' });
+      }
+      // The check did not pass. Do not run the handler.
+      return;
     }
+
     console.log('All middleware passed, executing handler');
     return handler(req, res);
   };
