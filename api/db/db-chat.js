@@ -2,6 +2,7 @@ import dbConnect from './db-connect.js';
 import { Chat } from '../../models/chat.js';
 import { requireString } from '../util/db-query.js';
 import { authMiddleware, partnerOrAdminMiddleware, withProtection } from '../../middleware/auth.js';
+import { DEFAULT_SERVICE_PROFILE_ID, getServiceProfile } from '../../config/service-profiles.js';
 
 async function handler(req, res) {
   if (req.method !== 'GET') {
@@ -37,7 +38,11 @@ async function handler(req, res) {
       return res.status(404).json({ message: 'Chat not found' });
     }
 
-    res.status(200).json({ chat });
+    // The client has no copy of the turn cap, and a ?chat= link reopens a chat
+    // live: without this it couldn't tell a full chat from a fresh one. Every
+    // stored chat is `default` until the Chat document stores its profile.
+    const { maxTurns } = getServiceProfile(DEFAULT_SERVICE_PROFILE_ID);
+    res.status(200).json({ chat, maxTurns });
   } catch (error) {
     console.error('Error fetching chat:', error);
     res.status(500).json({ message: 'Failed to fetch chat', error: error.message });

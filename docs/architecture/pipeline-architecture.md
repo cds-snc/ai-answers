@@ -931,8 +931,9 @@ Each node can:
   less reliably the model follows the system prompt. On the last allowed turn,
   `sendAnswerRequest` adds `<final-turn>true</final-turn>` to the answer request. After
   the signature check, `chat-graph-run.js` refuses a request whose history already holds
-  `maxTurns` answered turns with 409 `turn_limit_reached`, before any AI call. The client
-  stops at its own `MAX_CONVERSATION_TURNS` first, so users never see the 409. This caps
+  `maxTurns` answered turns with 409 `turn_limit_reached`, before any AI call. Each
+  `result` event carries `maxTurns`, and the client stops once it has that many answers,
+  so users never see the 409. The client keeps no copy of the cap. This caps
   the history in any one request, not the requests per chat: a client can resend an older
   signed history or start a new chat.
 
