@@ -419,6 +419,25 @@ details[open] > summary {
   cursor: pointer;
 }
 
+/* GcdsButton buttonRole="secondary", smaller than its small size, for a
+   minor action beside small text: the chat's Copy button beside the grey ID
+   pill (.chat-id). 16px text, the same height as the pill: the pill's line
+   height (14px x 1.2), and 1px less padding top and bottom for this 2px
+   border against the pill's 1px. min-height keeps the target at least 24px
+   (WCAG 2.2 2.5.8) whatever the padding becomes. */
+.btn-secondary-xs {
+  padding: 5px 14px;
+  min-height: 24px;
+  background: white;
+  color: var(--gcds-color-blue-900);
+  border: var(--gcds-button-border-width) solid var(--gcds-color-blue-900);
+  border-radius: var(--gcds-button-border-radius);
+  font: var(--gcds-button-small-font-desktop);
+  font-size: 1rem; /* 16px */
+  line-height: 1.05rem;
+  cursor: pointer;
+}
+
 /* GcdsButton buttonRole="secondary" at its regular size, for a native
    <button> beside regular GcdsButtons. */
 .btn-secondary {
@@ -455,6 +474,10 @@ details[open] > summary {
   background: var(--gcds-color-blue-100);
 }
 
+.btn-secondary-xs:hover {
+  background: var(--gcds-color-blue-100);
+}
+
 .btn-secondary-sm:disabled {
   opacity: var(--gcds-button-shared-disabled-opacity);
   cursor: not-allowed;
@@ -468,6 +491,8 @@ details[open] > summary {
 .btn-primary-sm:focus:hover,
 .btn-secondary-sm:focus,
 .btn-secondary-sm:focus:hover,
+.btn-secondary-xs:focus,
+.btn-secondary-xs:focus:hover,
 .btn-primary:focus,
 .btn-primary:focus:hover,
 .btn-secondary:focus,

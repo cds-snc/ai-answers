@@ -82,7 +82,15 @@
       "serviceUnavailable": "Réponses IA est indisponible jusqu'à demain en raison de l'atteinte des limites d'utilisation quotidiennes. Veuillez revenir plus tard."
     },
     "chat": {
-      "chatId": "ID de chat",
+      "copyConversation": {
+        "button": "Copier",
+        "buttonCopied": "Copié",
+        "copied": "Copié.",
+        "error": "Impossible de copier. Réessayez.",
+        "questionLabel": "Question",
+        "answerLabel": "Réponse"
+      },
+      "chatId": "ID",
       "scenarioOverride": {
         "banner": "Mise à l'essai d'un scénario {department}",
         "manageLink": "Retourner modifier, consulter ou désactiver le scénario"
