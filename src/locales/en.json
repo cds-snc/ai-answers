@@ -1378,7 +1378,8 @@
       "downloadWebPageCacheDurationHours": "Enter a whole number from 1 to 24.",
       "searchContextCacheDurationHours": "Enter a whole number from 1 to 24.",
       "invalidSearchProvider": "Select a valid search provider.",
-      "positiveWholeNumber": "Enter a whole number of 1 or more."
+      "positiveWholeNumber": "Enter a whole number of 1 or more.",
+      "wholeNumberRange": "Enter a whole number from {min} to {max}."
     },
     "cache": { "title": "Cache", "saveLabel": "Save cache settings" },
     "general": {
@@ -1435,6 +1436,15 @@
       "title": "Health checks",
       "saveLabel": "Save health checks",
       "description": "Control the automated health monitor and its dependency checks.",
+      "howItWorks": {
+        "title": "How health checks work",
+        "normal": "The monitor checks the database, search and the AI model once every check interval.",
+        "fast": "If a check fails, it checks again every fast interval. As soon as that check passes, it goes back to the check interval.",
+        "incident": "If the same check fails as many times in a row as the failure threshold, within the failure window, it sends one email. If “Automatically disable site on error” is on, it also sets the site to unavailable.",
+        "during": "Until the problem is fixed, it checks every fast interval for 30 minutes, then every check interval. It doesn't send more emails.",
+        "recovery": "When every check passes twice in a row, it sends one email to say the problem is fixed. If the monitor set the site to unavailable, it sets it back to available.",
+        "manual": "The monitor doesn't turn the site back on if a person changed the site status or the server restarted during the problem. In that case, set the site status to available yourself."
+      },
       "enabledLabel": "Enable health monitoring",
       "databaseEnabledLabel": "Check database health",
       "searchEnabledLabel": "Check search health",
@@ -1443,8 +1453,8 @@
       "errorTemplateId": "GC Notify error template ID",
       "fastIntervalSeconds": "Fast interval (seconds)",
       "failureThreshold": "Failure threshold",
-      "failureWindowMinutes": "Failure window (seconds)",
-      "intervalMinutes": "Check interval (seconds)",
+      "failureWindowMinutes": "Failure window (minutes)",
+      "intervalMinutes": "Check interval (minutes)",
       "alertRecipients": "Alert recipients",
       "alertTemplateId": "GC Notify outage template ID"
     },

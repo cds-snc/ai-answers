@@ -1,5 +1,29 @@
 # Changelog
 
+## [1.220.2](https://github.com/cds-snc/ai-answers/compare/v1.220.1...v1.220.2) (2026-12-15)
+
+
+### Bug Fixes
+
+* add more urls to DND scenario and fix a few in depts ([d01b789](https://github.com/cds-snc/ai-answers/commit/d01b789018b6d51a009774d2dcc55a21ad0ab481))
+* catch dates in eval-informed additions ([50c2a9b](https://github.com/cds-snc/ai-answers/commit/50c2a9bef80924097929899f55b63ee69857fe8d))
+* cra dates issues ([a9085b0](https://github.com/cds-snc/ai-answers/commit/a9085b07510cfc1f0feafe5e4a5cc789b1da56a9))
+* update broken scenario URLs, NSERC names and the on-site presence rule, and CRA due dates. Tested in preview ([f3d95f7](https://github.com/cds-snc/ai-answers/commit/f3d95f7cb8fa324be7b3fff2a5bfc70d2ecd0d54))
+
+## [1.220.1](https://github.com/cds-snc/ai-answers/compare/v1.220.0...v1.220.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* stop the scenario URL check reporting live pages as broken ([2bcce7c](https://github.com/cds-snc/ai-answers/commit/2bcce7c3c3329eab756f598242603c6a43515d09))
+
+## [1.220.0](https://github.com/cds-snc/ai-answers/compare/v1.219.0...v1.220.0) (2026-12-15)
+
+
+### Features
+
+* auto-recover after health check outages, one email per outage. ([#2121](https://github.com/cds-snc/ai-answers/issues/2121)) ([4ddb2dc](https://github.com/cds-snc/ai-answers/commit/4ddb2dc7c4519324e82991e34a2c8af83a6d6a9d))
+
 ## [1.219.0](https://github.com/cds-snc/ai-answers/compare/v1.218.3...v1.219.0) (2026-12-13)
 
 

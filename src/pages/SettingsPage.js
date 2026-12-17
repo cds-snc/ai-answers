@@ -70,6 +70,11 @@ const resolveFieldError = (error, t) => {
 };
 
 
+// Plain-language steps under "How health checks work" in the Health checks
+// section. Keep in step with services/SystemHealthMonitor.js and
+// docs/architecture/system-health-monitor.md.
+const HEALTH_HOW_IT_WORKS_STEPS = ['normal', 'fast', 'incident', 'during', 'recovery', 'manual'];
+
 const SETTINGS_LOAD_DEFAULTS = {
   siteStatus: 'available',
   deploymentMode: 'CDS',
@@ -93,7 +98,7 @@ const SETTINGS_LOAD_DEFAULTS = {
   'systemHealth.errorTemplateId': '',
   'systemHealth.failureThreshold': '5',
   'systemHealth.failureWindowMinutes': '5',
-  'systemHealth.intervalMinutes': '1',
+  'systemHealth.intervalMinutes': '30',
   'systemHealth.fastIntervalSeconds': '30',
   'systemHealth.alertRecipients': '',
   'systemHealth.alertTemplateId': '',
@@ -290,8 +295,8 @@ const SettingsPage = ({ lang = 'en' }) => {
   const [healthAutoDisableOnError, setHealthAutoDisableOnError] = useState('true');
   const [healthErrorTemplateId, setHealthErrorTemplateId] = useState('');
   const [healthFailureThreshold, setHealthFailureThreshold] = useState(5);
-  const [healthFailureWindowSeconds, setHealthFailureWindowSeconds] = useState(5);
-  const [healthIntervalSeconds, setHealthIntervalSeconds] = useState(1);
+  const [healthFailureWindowMinutes, setHealthFailureWindowMinutes] = useState(5);
+  const [healthIntervalMinutes, setHealthIntervalMinutes] = useState(30);
   const [healthFastIntervalSeconds, setHealthFastIntervalSeconds] = useState(30);
   const [healthAlertRecipients, setHealthAlertRecipients] = useState('');
   const [healthAlertTemplateId, setHealthAlertTemplateId] = useState('');
@@ -470,8 +475,8 @@ const SettingsPage = ({ lang = 'en' }) => {
       setHealthAutoDisableOnError(String(settings['systemHealth.autoDisableOnError'] ?? 'true'));
       setHealthErrorTemplateId(settings['systemHealth.errorTemplateId'] ?? '');
       setHealthFailureThreshold(Number(settings['systemHealth.failureThreshold']));
-      setHealthFailureWindowSeconds(Number(settings['systemHealth.failureWindowMinutes']));
-      setHealthIntervalSeconds(Number(settings['systemHealth.intervalMinutes']));
+      setHealthFailureWindowMinutes(Number(settings['systemHealth.failureWindowMinutes']));
+      setHealthIntervalMinutes(Number(settings['systemHealth.intervalMinutes']));
       setHealthFastIntervalSeconds(Number(settings['systemHealth.fastIntervalSeconds']));
       setHealthAlertRecipients(settings['systemHealth.alertRecipients'] ?? '');
       setHealthAlertTemplateId(settings['systemHealth.alertTemplateId'] ?? '');
@@ -1054,6 +1059,15 @@ const SettingsPage = ({ lang = 'en' }) => {
         <div className="settings-form-width">
         <p className="mb-400">{t('settings.health.description')}</p>
 
+        <details className="mb-400">
+          <summary>{t('settings.health.howItWorks.title')}</summary>
+          <ol className="mt-200">
+            {HEALTH_HOW_IT_WORKS_STEPS.map((step) => (
+              <li key={step}>{t(`settings.health.howItWorks.${step}`)}</li>
+            ))}
+          </ol>
+        </details>
+
           {fieldErrors['systemHealth.enabled'] && (
             <FeedbackInlineError id="health-enabled-error" message={fieldErrors['systemHealth.enabled']} announce={false} />
           )}
@@ -1211,9 +1225,10 @@ const SettingsPage = ({ lang = 'en' }) => {
           className="filter-input"
           type="number"
           min="1"
-          value={healthFailureWindowSeconds}
-          onChange={(e) => { const v = e.target.value; setHealthFailureWindowSeconds(v); stageChange('systemHealth.failureWindowMinutes', v); }}
-          onBlur={() => defaultEmptyNumberOnBlur(healthFailureWindowSeconds, setHealthFailureWindowSeconds, 'systemHealth.failureWindowMinutes')}
+          max="1440"
+          value={healthFailureWindowMinutes}
+          onChange={(e) => { const v = e.target.value; setHealthFailureWindowMinutes(v); stageChange('systemHealth.failureWindowMinutes', v); }}
+          onBlur={() => defaultEmptyNumberOnBlur(healthFailureWindowMinutes, setHealthFailureWindowMinutes, 'systemHealth.failureWindowMinutes')}
           disabled={sectionSaving.health}
           aria-describedby={fieldErrors['systemHealth.failureWindowMinutes'] ? 'health-failure-window-error' : undefined}
         />
@@ -1229,9 +1244,10 @@ const SettingsPage = ({ lang = 'en' }) => {
           className="filter-input"
           type="number"
           min="1"
-          value={healthIntervalSeconds}
-          onChange={(e) => { const v = e.target.value; setHealthIntervalSeconds(v); stageChange('systemHealth.intervalMinutes', v); }}
-          onBlur={() => defaultEmptyNumberOnBlur(healthIntervalSeconds, setHealthIntervalSeconds, 'systemHealth.intervalMinutes')}
+          max="1440"
+          value={healthIntervalMinutes}
+          onChange={(e) => { const v = e.target.value; setHealthIntervalMinutes(v); stageChange('systemHealth.intervalMinutes', v); }}
+          onBlur={() => defaultEmptyNumberOnBlur(healthIntervalMinutes, setHealthIntervalMinutes, 'systemHealth.intervalMinutes')}
           disabled={sectionSaving.health}
           aria-describedby={fieldErrors['systemHealth.intervalMinutes'] ? 'health-interval-error' : undefined}
         />
@@ -1247,6 +1263,7 @@ const SettingsPage = ({ lang = 'en' }) => {
           className="filter-input"
           type="number"
           min="1"
+          max="3600"
           value={healthFastIntervalSeconds}
           onChange={(e) => { const v = e.target.value; setHealthFastIntervalSeconds(v); stageChange('systemHealth.fastIntervalSeconds', v); }}
           onBlur={() => defaultEmptyNumberOnBlur(healthFastIntervalSeconds, setHealthFastIntervalSeconds, 'systemHealth.fastIntervalSeconds')}

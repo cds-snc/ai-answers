@@ -35,7 +35,7 @@ const {
     'systemHealth.errorTemplateId': 'tpl-error',
     'systemHealth.failureThreshold': '5',
     'systemHealth.failureWindowMinutes': '5',
-    'systemHealth.intervalMinutes': '1',
+    'systemHealth.intervalMinutes': '30',
     'systemHealth.fastIntervalSeconds': '30',
     'systemHealth.alertRecipients': 'ops@example.com;admin@example.com',
     'systemHealth.alertTemplateId': 'tpl-health',
@@ -147,6 +147,21 @@ describe('SettingsPage health section', () => {
 
   afterEach(() => {
     cleanup();
+  });
+
+  it('explains how health checks work and caps the timing fields', async () => {
+    render(React.createElement(SettingsPage, { lang: 'en' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('settings.health.howItWorks.title')).toBeTruthy();
+    });
+    for (const step of ['normal', 'fast', 'incident', 'during', 'recovery', 'manual']) {
+      expect(screen.getByText(`settings.health.howItWorks.${step}`)).toBeTruthy();
+    }
+
+    expect(screen.getByLabelText('settings.health.intervalMinutes').getAttribute('max')).toBe('1440');
+    expect(screen.getByLabelText('settings.health.failureWindowMinutes').getAttribute('max')).toBe('1440');
+    expect(screen.getByLabelText('settings.health.fastIntervalSeconds').getAttribute('max')).toBe('3600');
   });
 
   it('loads and renders the health controls', async () => {
