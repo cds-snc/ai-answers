@@ -18,6 +18,8 @@ export const PUBLIC_AUTH_ALWAYS_EXEMPT_PATHS = [
   '/fr/reinitialisation-reussie',
   '/en/register',
   '/fr/s-inscrire',
+  getPath('register-complete', 'en'),
+  getPath('register-complete', 'fr'),
   '/en/logout',
   '/fr/deconnexion',
 ];
