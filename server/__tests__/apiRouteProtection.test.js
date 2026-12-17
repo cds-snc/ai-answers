@@ -46,7 +46,7 @@ const PUBLIC_API_ROUTES = {
   'GET /api/auth/auth-me': 'AuthContext calls it on every page load; returns 200 {success:false} when signed out',
   'POST /api/auth/auth-login': 'sign-in',
   'POST /api/auth/auth-logout': 'sign-out',
-  'POST /api/auth/auth-signup': 'self sign-up; creates an inactive partner (only the very first user becomes an active admin)',
+  'POST /api/auth/auth-signup': 'self sign-up, step 1; emails the address, creates no account, same response whether or not one exists',
   'POST /api/auth/auth-signup-complete': 'self sign-up, step 2, from the emailed link; creates an inactive partner (only the very first user becomes an active admin)',
   'POST /api/auth/auth-send-2fa': 'mid-login; acts only on session.pending2FA set by a correct password, takes no email',
   'POST /api/auth/auth-verify-2fa': 'mid-login; acts only on session.pending2FA set by a correct password',
