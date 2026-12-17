@@ -2,6 +2,7 @@ import { RateLimiterMemory, RateLimiterRedis } from 'rate-limiter-flexible';
 import { createClient } from 'redis';
 import crypto from 'crypto';
 import { SettingsService } from '../services/SettingsService.js';
+import { errorLogFields } from './session-log-id.js';
 
 // Internal reset hook (will be set when middleware initializes)
 let internalResetFn = async () => { };
@@ -160,7 +161,8 @@ async function acquireAnonymousChatRun({ req, key, persistence, redisClient }) {
         'if redis.call("get", KEYS[1]) == ARGV[1] then return redis.call("del", KEYS[1]) else return 0 end',
         { keys: [lockKey], arguments: [lockToken] },
       ).catch((err) => {
-        console.error('[RateLimiter] Failed to release Redis chat-run lock', { message: err.message });
+        // The reply can quote the lock key, and that key contains the session ID.
+        console.error('[RateLimiter] Failed to release Redis chat-run lock', errorLogFields(err));
       });
     };
   }
@@ -226,7 +228,8 @@ async function buildMiddlewareInternal() {
 
       if (!newRedisClient) {
         newRedisClient = createClient({ url: redisUrl });
-        newRedisClient.on('error', (err) => console.error('[RateLimiter] Redis error:', err));
+        // A client error can quote the command key, which contains the session ID.
+        newRedisClient.on('error', (err) => console.error('[RateLimiter] Redis error:', errorLogFields(err)));
         await newRedisClient.connect();
       }
 
