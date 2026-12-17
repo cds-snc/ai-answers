@@ -63,6 +63,9 @@ export function usePageContext() {
   const [searchParams] = useSearchParams();
 
   const rawRef = searchParams.get('ref') || '';
+  // ?mode= asks the server for a service profile (e.g. canadalogin). The server
+  // decides; see config/service-profiles.js.
+  const mode = searchParams.get('mode') || '';
   // console.log('usePageContext - raw ref:', rawRef);
 
   try {
@@ -133,6 +136,7 @@ export function usePageContext() {
       url: decodedRef,
       language,
       department,
+      mode,
     };
   } catch {
     return {
@@ -140,6 +144,7 @@ export function usePageContext() {
       url: '',
       language: 'en',
       department: '',
+      mode,
     };
   }
 }

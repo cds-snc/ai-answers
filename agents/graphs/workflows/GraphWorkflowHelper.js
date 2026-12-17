@@ -23,7 +23,7 @@ import { invokeContextAgent } from '../../../services/ContextAgentService.js';
 import ServiceCallMetricsService from '../../../services/ServiceCallMetricsService.js';
 import { exponentialBackoff } from '../../../api/util/backoff.js';
 import { referringUrlTag } from '../../../api/util/prompt-tags.js';
-import { getServiceProfile } from '../../../config/service-profiles.js';
+import { DEFAULT_SERVICE_PROFILE_ID, getServiceProfile } from '../../../config/service-profiles.js';
 import { countCompletedTurns } from '../../../api/util/conversation-turns.js';
 
 export class GraphWorkflowHelper {
@@ -398,11 +398,15 @@ export class GraphWorkflowHelper {
     // The site's domain of a non-GC referrer dropped for a signed-out visitor is set on the
     // request context by api/chat/chat-graph-run.js, not on graph state, so every graph
     // and both of its persist paths (full and short-circuit) save it from here.
-    const rejectedReferrerHost = graphRequestContext.getStore()?.rejectedReferrerHost || '';
+    // The chat's service profile comes the same way. Batch runs have no store and are
+    // always `default`.
+    const store = graphRequestContext.getStore();
+    const rejectedReferrerHost = store?.rejectedReferrerHost || '';
+    const serviceProfileId = store?.serviceProfileId || DEFAULT_SERVICE_PROFILE_ID;
     // Note: Graph must pass user object now
     await InteractionPersistenceService.persistInteraction(
       interactionData.chatId, // Assuming chatId is in interactionData or I need to pass it?
-      { ...interactionData, rejectedReferrerHost },
+      { ...interactionData, rejectedReferrerHost, serviceProfileId },
       user
     );
   }

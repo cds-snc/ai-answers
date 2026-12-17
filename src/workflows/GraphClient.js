@@ -22,7 +22,8 @@ export class GraphClient {
     onStatusUpdate,
     searchProvider,
     overrideUserId = null,
-    batchId = null
+    batchId = null,
+    requestedServiceProfile = null
   ) {
     const controller = new AbortController();
     let reader = null;
@@ -56,6 +57,8 @@ export class GraphClient {
           searchProvider,
           overrideUserId,
           visitorId,
+          // Only a request: the server grants a profile or gives `default`.
+          requestedServiceProfile,
         },
       };
       // Accept both stream formats; the server chooses the active transport from Settings.
