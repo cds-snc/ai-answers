@@ -129,7 +129,6 @@ const DEFAULT_HEADER_ORDER = [
     'sentence2',
     'sentence3',
     'sentence4',
-    'feedback',
     'expertFeedback.totalScore',
     'expertFeedback.sentence1Score',
     'expertFeedback.sentence1Explanation',
@@ -378,7 +377,6 @@ function flattenInteraction(chat, interaction, view) {
             sentence3,
             sentence4,
 
-            feedback: get(interaction, 'expertFeedback.feedback'),
             'expertFeedback.totalScore': get(interaction, 'expertFeedback.totalScore'),
             'expertFeedback.sentence1Score': get(interaction, 'expertFeedback.sentence1Score'),
             'expertFeedback.sentence1Explanation': get(interaction, 'expertFeedback.sentence1Explanation'),
@@ -447,6 +445,12 @@ function flattenInteraction(chat, interaction, view) {
 
     // Flatten logic
     const flatInteraction = flatten(interaction, { safe: true });
+
+    // Legacy fields remain visible in raw/lean records until the retired-field
+    // cleanup runs. Exclude them from every non-explicit export view as well.
+    delete flatInteraction['expertFeedback.feedback'];
+    delete flatInteraction['autoEval.expertFeedback.feedback'];
+    delete flatInteraction['answer.citation.confidenceRating'];
 
     // Add computed sentence fields just in case they are wanted in Tools/Debug views too
     flatInteraction.sentence1 = sentence1;

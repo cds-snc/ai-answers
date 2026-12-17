@@ -128,8 +128,7 @@ class IMVectorService {
       const interactionToCitation = new Map(interactions.map(i => [i._id.toString(), i.answer && i.answer.citation ? {
         providedCitationUrl: i.answer.citation.providedCitationUrl || null,
         aiCitationUrl: i.answer.citation.aiCitationUrl || null,
-        citationHead: i.answer.citation.citationHead || null,
-        confidenceRating: i.answer.citation.confidenceRating || null
+        citationHead: i.answer.citation.citationHead || null
       } : null]));
 
       // Keep the existing evaluator search pool even when a legacy embedding

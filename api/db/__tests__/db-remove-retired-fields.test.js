@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import handler, { RETIRED_FIELDS } from '../db-remove-retired-fields.js';
 import dbConnect from '../db-connect.js';
 import { User } from '../../../models/user.js';
+import { Citation } from '../../../models/citation.js';
+import { Logs } from '../../../models/logs.js';
 import SettingsAuditService from '../../../services/SettingsAuditService.js';
 
 const CONFIRMED = RETIRED_FIELDS.map(({ model, field }) => `${model.collection.collectionName}.${field}`);
@@ -39,11 +41,15 @@ describe('db-remove-retired-fields', () => {
   beforeEach(async () => {
     await dbConnect();
     await User.collection.deleteMany({});
+    await Citation.collection.deleteMany({});
+    await Logs.collection.deleteMany({});
     // Written past Mongoose so the retired fields really are stored.
     await User.collection.insertMany([
       { email: 'old@example.com', password: 'x', resetPasswordSecret: 'S3CRET', resetPasswordAttempts: 2, twoFASecret: 'LEGACY' },
       { email: 'new@example.com', password: 'y' },
     ]);
+    await Citation.collection.insertOne({ confidenceRating: 'high', providedCitationUrl: 'https://example.ca' });
+    await Logs.collection.insertOne({ logLevel: 'info', message: 'old event', metadata: { answer: { confidenceRating: 'high' } } });
   });
 
   it('lists only fields that are no longer in their schema', () => {
@@ -58,8 +64,12 @@ describe('db-remove-retired-fields', () => {
     expect(countFor(res.payload.fields, 'resetPasswordSecret')).toBe(1);
     expect(countFor(res.payload.fields, 'resetPasswordAttempts')).toBe(1);
     expect(countFor(res.payload.fields, 'resetPasswordLockedUntil')).toBe(0);
+    expect(countFor(res.payload.fields, 'confidenceRating')).toBe(1);
+    expect(countFor(res.payload.fields, 'metadata.answer.confidenceRating')).toBe(1);
     const old = await User.collection.findOne({ email: 'old@example.com' });
     expect(old.resetPasswordSecret).toBe('S3CRET');
+    expect(await Citation.collection.countDocuments({ confidenceRating: { $exists: true } })).toBe(1);
+    expect(await Logs.collection.countDocuments({ 'metadata.answer.confidenceRating': { $exists: true } })).toBe(1);
   });
 
   it('POST removes the listed fields, leaves other fields alone, and logs who ran it', async () => {
@@ -69,6 +79,8 @@ describe('db-remove-retired-fields', () => {
     expect(removedFor(res.payload.fields, 'resetPasswordSecret')).toBe(1);
     expect(removedFor(res.payload.fields, 'resetPasswordAttempts')).toBe(1);
     expect(removedFor(res.payload.fields, 'twoFASecret')).toBe(1);
+    expect(removedFor(res.payload.fields, 'confidenceRating')).toBe(1);
+    expect(removedFor(res.payload.fields, 'metadata.answer.confidenceRating')).toBe(1);
 
     const users = await User.collection.find({}).sort({ email: 1 }).toArray();
     expect(users.map((u) => u.email)).toEqual(['new@example.com', 'old@example.com']);
@@ -78,6 +90,8 @@ describe('db-remove-retired-fields', () => {
       expect(user).not.toHaveProperty('twoFASecret');
       expect(user.password).toBeTruthy();
     }
+    expect(await Citation.collection.countDocuments({ confidenceRating: { $exists: true } })).toBe(0);
+    expect(await Logs.collection.countDocuments({ 'metadata.answer.confidenceRating': { $exists: true } })).toBe(0);
 
     expect(audit).toHaveBeenCalledWith(expect.objectContaining({
       actorEmail: 'admin@example.com',
@@ -143,7 +157,8 @@ describe('db-remove-retired-fields', () => {
     // The counts before the write succeed; the recount after it fails.
     const count = vi.spyOn(User.collection, 'countDocuments').mockImplementation((...args) => {
       calls += 1;
-      return calls <= RETIRED_FIELDS.length ? realCount(...args) : Promise.reject(new Error('still down'));
+      const userFieldCount = RETIRED_FIELDS.filter(({ model }) => model === User).length;
+      return calls <= userFieldCount ? realCount(...args) : Promise.reject(new Error('still down'));
     });
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     await run('POST');

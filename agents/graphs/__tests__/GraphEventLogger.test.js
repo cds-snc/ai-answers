@@ -54,6 +54,21 @@ describe('GraphEventLogger', () => {
     expect(infoSpy).toHaveBeenCalledWith(message, chatId, data);
   });
 
+  it('omits confidence ratings from stored and streamed log metadata', async () => {
+    const writer = vi.fn();
+    graphRequestContext.getStore = () => ({ graphEventWriter: writer });
+    const data = {
+      answer: { content: 'Answer', confidenceRating: 'high' },
+      nested: [{ confidenceRating: 'low', keep: true }],
+    };
+
+    await GraphEventLogger.logGraphEvent('info', 'answer event', 'chat-confidence', data);
+
+    const expected = { answer: { content: 'Answer' }, nested: [{ keep: true }] };
+    expect(infoSpy).toHaveBeenCalledWith('answer event', 'chat-confidence', expected);
+    expect(writer.mock.calls[0][1].data).toEqual(expected);
+  });
+
   it('handles error level by calling ServerLoggingService.error and writer', async () => {
     const writer = vi.fn();
     graphRequestContext.getStore = () => ({ graphEventWriter: writer });

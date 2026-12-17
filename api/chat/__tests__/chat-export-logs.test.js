@@ -41,9 +41,12 @@ function mockChat(overrides = {}) {
                         {
                             interactionId: 'i1',
                             context: { searchQuery: 'query' },
-                            answer: { content: overrides.answer ?? 'A normal answer' },
+                            answer: {
+                                content: overrides.answer ?? 'A normal answer',
+                                citation: { confidenceRating: 'high' },
+                            },
                             question: { question: overrides.question ?? 'What is a passport?' },
-                            expertFeedback: { totalScore: overrides.totalScore ?? 1 },
+                            expertFeedback: { totalScore: overrides.totalScore ?? 1, feedback: 'positive' },
                             publicFeedback: { feedback: overrides.feedback ?? '' },
                             autoEval: { expertFeedback: { totalScore: 1 } },
                         },
@@ -118,10 +121,10 @@ describe('chat-export-logs API', () => {
                                 answerText: 'Used answer'
                             }]
                         },
-                        answer: { content: 'ans' },
+                        answer: { content: 'ans', citation: { confidenceRating: 'high' } },
                         question: { question: 'q' },
-                        expertFeedback: {},
-                        publicFeedback: {},
+                        expertFeedback: { feedback: 'positive' },
+                        publicFeedback: { feedback: 'no' },
                         autoEval: { expertFeedback: { totalScore: 1 } }
                     }
                 ]
@@ -171,6 +174,12 @@ describe('chat-export-logs API', () => {
         expect(row['context.qaMatches.0.totalScore']).toBe(80);
         expect(row['context.qaMatches.0.questionText']).toBe('Used question');
         expect(row['context.qaMatches.0.answerText']).toBe('Used answer');
+        expect(row).not.toHaveProperty('feedback');
+        expect(row).not.toHaveProperty('expertFeedback.feedback');
+        expect(row).not.toHaveProperty('answer.citation.confidenceRating');
+        expect(row['publicFeedback.feedback']).toBe('no');
+        expect(row).not.toHaveProperty('expertFeedback.feedback');
+        expect(row).not.toHaveProperty('answer.citation.confidenceRating');
     });
 
     it('should include context.searchQuery in the tools view export', async () => {
@@ -214,6 +223,19 @@ describe('chat-export-logs API', () => {
 
         expect(row).toHaveProperty('context.searchQuery');
         expect(row['context.searchQuery']).toBe('tools query');
+    });
+
+    it('omits retired fields from flattened debug exports', async () => {
+        req.query.view = 'auto-eval-debug';
+        req.query.format = 'json';
+        mockChat();
+
+        await handler(req, res);
+
+        const [row] = res.json.mock.calls[0][0];
+        expect(row).not.toHaveProperty('expertFeedback.feedback');
+        expect(row).not.toHaveProperty('autoEval.expertFeedback.feedback');
+        expect(row).not.toHaveProperty('answer.citation.confidenceRating');
     });
 
     it('should export explicit chatIds in the requested order', async () => {
