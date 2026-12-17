@@ -284,10 +284,9 @@ describe('InteractionPersistenceService', () => {
         }]);
     });
 
-    it('should handle missing optional fields', async () => {
+    it('handles missing optional fields without persisting confidence rating', async () => {
         delete initialPayload.answer.tools;
         delete initialPayload.answer.sentences;
-        delete initialPayload.confidenceRating;
         delete initialPayload.finalCitationUrl;
 
         await InteractionPersistenceService.persistInteraction(initialPayload, user);
@@ -299,6 +298,6 @@ describe('InteractionPersistenceService', () => {
 
         expect(interaction).toBeTruthy();
         expect(interaction?.answer?.tools).toHaveLength(0);
-        expect(interaction?.answer?.citation?.confidenceRating).toBeFalsy();
+        expect(interaction?.answer?.citation).not.toHaveProperty('confidenceRating');
     });
 });

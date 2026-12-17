@@ -33,7 +33,6 @@ export function parseResponse(text) {
             citationHead: null,
             citationUrl: null,
             paragraphs: [],
-            confidenceRating: null,
             sentences: parseSentences(''),
         };
     }
@@ -44,7 +43,6 @@ export function parseResponse(text) {
     let englishAnswer = null;
     let citationHead = null;
     let citationUrl = null;
-    let confidenceRating = null;
 
     const preliminaryMatch = /<preliminary-checks>([\s\S]*?)<\/preliminary-checks>/s.exec(text);
     if (preliminaryMatch) {
@@ -77,6 +75,8 @@ export function parseResponse(text) {
     }
     content = content.replace(/<citation-head>[\s\S]*?<\/citation-head>/s, '').trim();
     content = content.replace(/<citation-url>[\s\S]*?<\/citation-url>/s, '').trim();
+    // The confidence tag is obsolete; strip it from displayed answer text
+    // without extracting or persisting its value.
     content = content.replace(/<confidence>(.*?)<\/confidence>/s, '').trim();
 
     // Check for special tags in either english-answer or answer content
@@ -112,13 +112,6 @@ export function parseResponse(text) {
         answerType = 'not-gc';
     }
 
-    const confidenceRatingRegex = /<confidence>(.*?)<\/confidence>/s;
-    const confidenceMatch = text.match(confidenceRatingRegex);
-
-    if (confidenceMatch) {
-        confidenceRating = confidenceMatch[1].trim();
-    }
-
     const paragraphs = content.split(/\n+/).map(paragraph => paragraph.trim()).filter(paragraph => paragraph !== '');
     const sentences = parseSentences(content);
 
@@ -130,7 +123,6 @@ export function parseResponse(text) {
         citationHead,
         citationUrl,
         paragraphs,
-        confidenceRating,
         sentences,
     };
 

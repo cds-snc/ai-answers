@@ -113,7 +113,10 @@ class ExportService {
     const headersSet = new Set(
       chats.flatMap((chat) => ExportService.getHeaders(chat.interactions))
     );
-    // headersSet.forEach(h => { if (h.includes('confidenceRating')) headersSet.delete(h); });
+    headersSet.delete('expertFeedback.feedback');
+    for (const header of headersSet) {
+      if (header === 'confidenceRating' || header.endsWith('.confidenceRating')) headersSet.delete(header);
+    }
     let headers = ['uniqueID', ...Array.from(headersSet)];
     // Move any header containing 'autoEval' to the second to last, and 'answer.tools' to the last
     const answerToolsHeaders = headers.filter(h => h.includes('answer.tools'));
@@ -197,7 +200,6 @@ class ExportService {
       { dataLabel: 'answer.sentences.1', outputLabel: 'sentence2' },
       { dataLabel: 'answer.sentences.2', outputLabel: 'sentence3' },
       { dataLabel: 'answer.sentences.3', outputLabel: 'sentence4' },
-      { dataLabel: 'expertFeedback.feedback', outputLabel: 'feedback' },
       { dataLabel: 'expertFeedback.totalScore', outputLabel: 'expertFeedback.totalScore' },
       { dataLabel: 'expertFeedback.sentence1Score', outputLabel: 'expertFeedback.sentence1Score' },
       {
