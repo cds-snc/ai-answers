@@ -1,6 +1,6 @@
 # Plan: Harden admin sign-up, sign-in, password reset and two-factor authentication
 
-Status (2026-11-25): Phase 1 merged (PR #1939; see "Phase 1 status" for open items). The Phase 1 follow-up clean-up PR is built on branch `auth-cleanup`, not yet merged. The F5 fix (own PR) is built on branch `auth-hardening-emails` (2026-10-23), not yet merged. Phase 2 PR A is built on branch `auth-hardening-phase2` (2026-10-26), not yet merged; Phase 2 PRs B and C and Phase 3 are not started. The F6 quick fix is PR #1978 (2026-10-28); the F6 token change is built on branch `auth-hardening-password-reset` (2026-10-30), not yet merged. The F7 quick fix (AIA-015) is built on branch `AIA-015-stale-session-role` (2026-11-25), not yet merged. 2FA is on in staging for testing and stays off in production until every item in "Before turning 2FA on in production" is done. Priority reduced by the VPN/firewall setup; see the deployment context section. Findings are from reading the code (not exploited against a
+Status (2026-12-17): merged: Phase 1 (PR #1939), the Phase 1 clean-up PR (#1948), the F5 fix (#1966), Phase 2 PR A (#1970), "Remember this device" (#1972), the F6 token change (#1980) and the F7 quick fix (#2060). Phase 2 PR B1 (email verification) ships as two PRs (2026-12-17): B1a, the link page and its endpoint, not reachable yet, built on branch `auth-hardening-signup-verify`, not yet merged; then B1b, the switch to email-first sign-up, built and waiting for B1a to merge. B1b needs two new GC Notify templates; B1a adds their Settings fields, so they can be set before B1b ships. Phase 2 PR C, the sign-up request clean-up job and Phase 3 are not started; PR B2 (account clean-up) was dropped. 2FA is on in staging for testing and stays off in production until every item in "Before turning 2FA on in production" is done. Priority reduced by the VPN/firewall setup; see the deployment context section. Findings are from reading the code (not exploited against a
 running system). Read `docs/coding-agent-docs/admin-and-auth.md` for how auth works today.
 
 Standards this follows: OWASP ASVS v4 §2 (authentication) and §3 (sessions), OWASP
@@ -454,12 +454,73 @@ Split into three PRs (decided 2026-10-26):
   - **No maximum length:** bcrypt only uses the first 72 bytes, so a longer passphrase still
     works.
   - The password field now has an "At least 8 characters" hint linked to it.
-- **PR B:** items 1 and 6, the per-email send limits from item 4, and the same response for an
-  existing email (rest of item 3). That response waits for verification so the real owner who
-  mistypes gets an email ("you already have an account") instead of a false "received". Needs
-  the GC Notify templates (decision 5). Also give the sign-up 400s for an invalid email or
-  password a `code`, and show them on the Register page as field errors (the `TODO(a11y)` in
-  `RegisterPage.js`, SC 3.3.1).
+- **PR B was split (2026-12-17) into B1 and B2; B2 was then dropped (see below).**
+- **PR B1** (2026-12-17), split into two PRs merged one after the other, not stacked:
+  - **B1a, branch `auth-hardening-signup-verify`, not yet merged:** the `SignupRequest` model,
+    `auth-signup-complete.js`, RegisterCompletePage and its route, and the two template
+    fields in Settings. Sign-up is unchanged: nothing creates a `SignupRequest` yet, so no link
+    reaches the new page. Deploying it lets the template IDs be set before B1b.
+  - **B1b, built, opened once B1a merges:** the email-only `auth-signup.js` and RegisterPage,
+    and the system card, how-to and developer doc changes. Until B1b merges, the first-admin
+    logic exists in both handlers; B1b removes the old copy.
+
+  Together they cover item 1, the per-email send limit from item 4, the same response for an existing email (rest
+  of item 3), and `code`s on the sign-up 400s shown as field errors (SC 3.3.1). Decisions:
+  - **Email first, password through the link** (decided 2026-12-17). Sign-up asks only for the
+    email. The link opens a "choose your password" page, and only then is the `User` created.
+    The plan first had sign-up take the password and create an unverified account. That allows
+    *account pre-hijacking* (Sudhodanan and Paverd, Microsoft Research, 2022): someone signs up
+    with another person's address and their own password, the owner later signs up and clicks
+    the link, and the account ends up verified with the attacker's password. Choosing the
+    password from the link means only the mailbox owner ever sets it. OWASP's Authentication
+    Cheat Sheet doesn't choose between the two flows; it does require the same response for an
+    existing account.
+  - **No unverified users.** A sign-up in progress is a `SignupRequest` row
+    (`models/signupRequest.js`), not a `User`. So item 1's "only verified accounts appear in
+    the pending-activation list" holds by construction: the Users page, activation, sign-in and
+    every existing account are unchanged, and existing accounts count as verified.
+  - **Send limit:** one email per address per 15 minutes (`SIGNUP_EMAIL_COOLDOWN_MS`), claimed
+    atomically on the request row. Per-address only, no per-IP key and no Redis (item 4's
+    `req.ip` concern). A request inside the cooldown gets the same response and sends nothing.
+    A failed send gives the slot back.
+  - **Link:** 32 random bytes, stored as a SHA-256 hash, 24-hour expiry. A new request
+    replaces the token, so older links stop working. The link carries only the token, not the
+    email.
+  - **Two templates**, not one with conditional content: `notify.signupTemplateId` (the
+    link) and `notify.signupExistsTemplateId` (the existing-account notice). Both are settings
+    in the 2FA section of the Settings page, with env fallbacks. If either is missing, sign-up
+    answers 500 and sends nothing. **So B1 can't be deployed to production before both
+    templates exist and are set** (see "GC Notify templates for sign-up" below). It also
+    means a brand-new deployment with no users needs a GC Notify key and both env vars before
+    the first admin can sign up, since the Settings page is admin-only. Documented rather than
+    worked around (code review, 2026-12-17): a fallback that skips the email, such as logging
+    the link outside production, is a path that could end up on where it shouldn't. Production
+    already has admins, and local dev seeds them.
+  - **A failed send keeps the earlier link working** (code review, 2026-12-17): the new token
+    is stored only after the email is sent.
+  - **Release step for production:** after deploying, open the admin Database page, run
+    "Check index status", and if SignupRequest shows a missing `email` index, run "Rebuild all
+    indexes" and check again. The 15-minute email limit is that unique index: without it,
+    repeated requests for one address each send an email, and nothing logs a failure.
+  - The first-user-wins logic moved unchanged from `auth-signup.js` to
+    `auth-signup-complete.js`.
+  - `SignupRequest` is left out of database export, like `TrustedDevice`.
+- **PR B2, dropped (2026-12-17):** item 6. Not needed: admins delete junk accounts on the
+  Users page as soon as they appear, so there are none to clean up, and after B1 a sign-up that
+  never opens its link creates no account at all.
+- **Sign-up request clean-up job, own small PR after B1 merges (decided 2026-12-17), not
+  started:** a scheduled job that deletes `SignupRequest` rows whose link expired, so the
+  database doesn't keep the email addresses of people who never finished signing up. Kept out
+  of B1 to keep that PR reviewable; it doesn't change sign-up behaviour. Before building:
+  - Find how the app runs scheduled work today (for example the timer in
+    `services/SystemHealthMonitor.js`, or something at the infrastructure level) and reuse it.
+  - Make sure only one instance deletes at a time, or that running on every instance is
+    harmless (a delete of expired rows is idempotent, so the second is a no-op).
+  - Bounded deletes (`deleteMany({ expiresAt: { $lt: now } })` in batches), per the
+    DocumentDB guidance in AGENTS.md. Alternative: a TTL index on `expiresAt`, once its
+    behaviour on DocumentDB 8 is confirmed.
+  - Rows with no `expiresAt` (existing-account notices) also need removing: delete them once
+    `lastSentAt` is older than the cooldown.
 - **PR C, optional while admin is VPN-only:** the domain allow-list (rest of item 2) and the
   honeypot.
 
@@ -484,16 +545,73 @@ Split into three PRs (decided 2026-10-26):
 5. **Server-side password policy** (NIST 800-63B): minimum 8 enforced on the server, allow long
    passphrases, no composition rules, reject known-breached or very common passwords. Apply to
    sign-up and reset.
-6. **Clean-up.** Unverified accounts expire automatically (TTL index on a date field that is
-   cleared at verification; **confirm TTL index behaviour on DocumentDB 8 before relying on
-   it**, otherwise use a scheduled job with bounded deletes). Add an "unverified" filter and
-   bulk delete to the users page for the existing junk.
+6. **Clean-up. Dropped (2026-12-17).** Admins delete junk accounts as they appear, and after
+   PR B1 an unverified sign-up is a `SignupRequest`, not an account, so nothing reaches the
+   Users page. Until the clean-up job ships, `SignupRequest` rows for sign-ups that are never
+   finished stay in the database (email, token hash, dates; no admin page shows them). Expired
+   rows are refused, and a later request for the same address reuses the row. The job is
+   planned as its own small PR (see "Sign-up request clean-up job" above).
 7. **Bootstrap admin safely.** Replace first-user-becomes-admin with an explicit
    `ADMIN_BOOTSTRAP_EMAIL` env var, or make the check atomic and self-disabling once an admin
    exists.
 8. **Tests:** invalid and disposable emails rejected, unverified account can't be activated,
    token single-use and expiring, no session after sign-up, identical response for existing
    email, rate limits, weak password rejected over the API.
+
+### GC Notify templates for sign-up (needed before PR B1 ships)
+
+Someone with GC Notify admin access creates two email templates. Each is bilingual, like the
+reset template, and gets both language links. Put the template IDs in Settings (2FA section):
+"Sign-up link template ID" and "Existing account notice template ID". The variable names must
+match exactly. Suggested text:
+
+**Sign-up link** (`notify.signupTemplateId`; variables `link_en`, `link_fr`)
+
+> Subject: Finish creating your AI Answers account / Terminez la création de votre compte Réponses IA
+>
+> To finish creating your AI Answers account, open this link and choose your password. The
+> link works for 24 hours.
+>
+> ((link_en))
+>
+> If you didn't ask for an account, you can ignore this email.
+>
+> ---
+>
+> Pour terminer la création de votre compte Réponses IA, ouvrez ce lien et choisissez votre
+> mot de passe. Le lien fonctionne pendant 24 heures.
+>
+> ((link_fr))
+>
+> Si vous n'avez pas demandé de compte, vous pouvez ignorer ce courriel.
+
+**Existing account notice** (`notify.signupExistsTemplateId`; variables `signin_link_en`,
+`signin_link_fr`, `reset_link_en`, `reset_link_fr`)
+
+> Subject: You already have an AI Answers account / Vous avez déjà un compte Réponses IA
+>
+> Someone asked to create an AI Answers account with this email address. You already have one.
+>
+> Sign in: ((signin_link_en))
+>
+> Forgot your password? Reset it: ((reset_link_en))
+>
+> If you didn't ask, you can ignore this email.
+>
+> ---
+>
+> Une personne a demandé de créer un compte Réponses IA avec cette adresse courriel. Vous avez
+> déjà un compte.
+>
+> Connectez-vous : ((signin_link_fr))
+>
+> Mot de passe oublié? Réinitialisez-le : ((reset_link_fr))
+>
+> Si vous n'avez pas fait cette demande, vous pouvez ignorer ce courriel.
+
+Then test on staging: sign up with a new address (link arrives, password page works, the
+account shows as inactive on the Users page), and with an existing address (the notice
+arrives, the page shows the same message).
 
 ### F7 quick fix: take the role from the database (own PR, branch `AIA-015-stale-session-role`)
 
@@ -659,8 +777,10 @@ Phase 1 as urgent.
 3. Is a CAPTCHA acceptable for GC users, and is there an approved provider? (Answered
    2026-10-26: no CAPTCHA, for accessibility. See Phase 2.4.)
 4. Existing unverified accounts: delete them all, or send a one-time verification email first?
+   (Answered 2026-12-17: neither. Admins already delete junk accounts as they appear.)
 5. Who creates the new GC Notify templates (verification, and any 2FA wording change), in both
-   languages?
+   languages? (2026-12-17: the admin with GC Notify access creates the two sign-up templates;
+   suggested text in "GC Notify templates for sign-up".)
 
 ## Out of scope
 
