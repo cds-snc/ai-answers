@@ -17,9 +17,12 @@ const EXPERT_EVAL_CHATS_SCOPE = 'expertEvalChats';
 //   which exports leave out (select: false in models/trustedDevice.js), and
 //   the unique index on that hash would reject the rows anyway. After a
 //   restore, users just enter a 2FA code again.
+// - signuprequest: a sign-up in progress, useless without its token hash
+//   (select: false in models/signupRequest.js). After a restore, people just
+//   ask for a new sign-up link.
 // - sessionstate: short-lived metrics keyed by the raw session ID. A restore
 //   does not need them, and the file would carry those IDs off the server.
-const NOT_EXPORTED = new Set(['trusteddevice', 'sessionstate']);
+const NOT_EXPORTED = new Set(['trusteddevice', 'sessionstate', 'signuprequest']);
 const isExportable = (name) => !NOT_EXPORTED.has(String(name || '').toLowerCase());
 
 function addIdPaginationFilter(queryFilter, lastId) {
