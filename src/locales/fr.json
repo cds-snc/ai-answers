@@ -156,7 +156,7 @@
       "messages": {
         "thinkingWithContext": "Génération de la réponse à partir de ",
         "thinkingMore": "Toujours en train de générer la réponse...",
-        "limitReached": "Votre limite de 3 questions par conversation a été atteinte. Actualisez la page pour commencer une nouvelle conversation.",
+        "limitReached": "Votre limite de {count} questions par conversation a été atteinte. Actualisez la page pour commencer une nouvelle conversation.",
         "error": "Désolé, nous avons un problème de connexion au service en ce moment. Veuillez réessayer dans quelques minutes.",
         "blockedContent": "Votre question contenait une langue ou des emojis qui ne sont pas acceptés.\nVeuillez la reformuler différemment ci-dessous.",
         "blockedMessage": "Votre question n'a pas été envoyée au service d'IA.",
@@ -183,7 +183,7 @@
         "shortQuerySearch": "Rechercher sur Canada.ca :",
         "sessionTimedOut": "Votre session a expiré. Veuillez recharger la page pour commencer une nouvelle discussion.",
         "chatRunInProgress": "Vous avez un autre clavardage en cours dans un autre onglet ou navigateur. Veuillez attendre qu'il soit terminé avant de faire une autre demande.",
-        "limitReachedHeading": "Limite de 3 questions atteinte",
+        "limitReachedHeading": "Limite de {count} questions atteinte",
         "yourQuestionLabel": "Votre question",
         "responseLabel": "Réponse",
         "notAnsweredLabel": "(sans réponse)",

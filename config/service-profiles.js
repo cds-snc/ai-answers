@@ -9,9 +9,8 @@ export const DEFAULT_SERVICE_PROFILE_ID = 'default';
 const SERVICE_PROFILES = {
   [DEFAULT_SERVICE_PROFILE_ID]: {
     id: DEFAULT_SERVICE_PROFILE_ID,
-    // The client's cap is MAX_CONVERSATION_TURNS in
-    // src/components/chat/ChatAppContainer.js. Keep the two in sync until the
-    // client reads the cap from the server.
+    // Sent to the client with each answer (chat-graph-run.js); the client
+    // has no copy of it.
     maxTurns: 3,
   },
 };
