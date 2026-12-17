@@ -204,6 +204,18 @@ describe('InteractionPersistenceService', () => {
         expect(interaction.rejectedReferrerHost).toBe('');
     });
 
+    it('saves the profile a chat started with, and keeps it on later turns', async () => {
+        await InteractionPersistenceService.persistInteraction({ ...initialPayload, serviceProfileId: 'canadalogin' }, user);
+        await InteractionPersistenceService.persistInteraction(
+            { ...initialPayload, userMessageId: `${initialPayload.userMessageId}-2`, serviceProfileId: 'default' },
+            user,
+        );
+
+        await trackCreatedDocuments(initialPayload.chatId, `${initialPayload.userMessageId}-2`);
+        const { chat } = await trackCreatedDocuments(initialPayload.chatId, initialPayload.userMessageId);
+        expect(chat.serviceProfileId).toBe('canadalogin');
+    });
+
     it('persists the app version on the chat and interaction', async () => {
         process.env.APP_VERSION = 'v-test-version';
 

@@ -12,7 +12,7 @@ import ConversationIntegrityService from '../../services/ConversationIntegritySe
 import { countCompletedTurns, extractCompletedTurns } from '../util/conversation-turns.js';
 import dbConnect from '../db/db-connect.js';
 import { normalizeObjectIdString } from '../util/db-query.js';
-import { DEFAULT_SERVICE_PROFILE_ID, getServiceProfile } from '../../config/service-profiles.js';
+import { getServiceProfile, resolveServiceProfileId } from '../../config/service-profiles.js';
 import { findAccessibleBatch } from '../util/batch-access.js';
 import { classifyReferringUrl } from '../util/referring-url.js';
 import ServerLoggingService from '../../services/ServerLoggingService.js';
@@ -199,16 +199,21 @@ async function handler(req, res) {
   // Scenario overrides (GraphWorkflowHelper.applyScenarioOverride) belong to
   // the signed-in user - never trust a client-sent user ID.
   input.overrideUserId = req.user?.userId ?? null;
-  // The server picks the service profile; never trust a client-sent one.
-  // Every chat is `default` until another profile exists.
-  input.serviceProfileId = DEFAULT_SERVICE_PROFILE_ID;
+  // The server picks the service profile; the page's ?mode= only asks for one.
+  // Never take a client-sent serviceProfileId. Uses the referring URL as
+  // normalized above, so the host check sees exactly what the graph sees.
+  input.serviceProfileId = resolveServiceProfileId({
+    requested: input.requestedServiceProfile,
+    referringUrl: input.referringUrl,
+    isSettingOn: (key) => SettingsService.get(key) === 'true',
+  });
 
   // Turn cap. withChatSession has checked the history's signature, so a client
   // can't pad or forge it: no request ever carries more than maxTurns - 1
   // answered turns. This bounds the cost of each request, not the number of
   // requests per chat. A client can resend an older signed history, or none,
   // and keep asking. Nothing ties a signature to the chat's latest turn.
-  const { maxTurns } = getServiceProfile(input.serviceProfileId);
+  const { maxTurns, workflow: profileWorkflow } = getServiceProfile(input.serviceProfileId);
   if (countCompletedTurns(input.conversationHistory) >= maxTurns) {
     return res.status(409).json({ error: 'turn_limit_reached', message: 'Conversation turn limit reached' });
   }
@@ -248,6 +253,11 @@ async function handler(req, res) {
   } else {
     // Ignore any client-provided value to prevent unauthorized graph usage
     graphName = defaultWorkflow;
+  }
+  // A profile that names a workflow runs it for everyone, admins included:
+  // e.g. canadalogin must never run a graph that reuses past answers.
+  if (profileWorkflow) {
+    graphName = profileWorkflow;
   }
 
   // Server-side Model Resolution
@@ -357,7 +367,9 @@ async function handler(req, res) {
     // rejectedReferrerHost rides on the request context rather than the graph input:
     // graph state only keeps the keys its Annotation declares. It is written to the
     // interaction by GraphWorkflowHelper.persistInteraction.
-    const store = { headers: forwardedHeaders, user: req.user, onStatus: handlers.onStatus, rejectedReferrerHost };
+    // serviceProfileId rides here too, so persistInteraction can save it on the Chat
+    // without every graph's persist step having to pass it along.
+    const store = { headers: forwardedHeaders, user: req.user, onStatus: handlers.onStatus, rejectedReferrerHost, serviceProfileId: input.serviceProfileId };
     // Only enable graph event streaming for authenticated users
     if (req.user) {
       store.graphEventWriter = (eventName, data) => {

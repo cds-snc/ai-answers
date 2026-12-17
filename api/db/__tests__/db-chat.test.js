@@ -7,7 +7,7 @@ vi.mock('../../../middleware/auth.js', () => ({
   partnerOrAdminMiddleware: vi.fn(),
   withProtection: (handler) => handler,
 }));
-const chatDoc = { chatId: 'chat-1', interactions: [] };
+const chatDoc = { chatId: 'chat-1', interactions: [], serviceProfileId: 'default' };
 vi.mock('../../../models/chat.js', () => ({
   Chat: { findOne: vi.fn(() => ({ populate: vi.fn(() => Promise.resolve(chatDoc)) })) },
 }));
@@ -31,5 +31,15 @@ describe('db-chat', () => {
     expect(res.statusCode).toBe(200);
     expect(res.body.chat).toBe(chatDoc);
     expect(res.body.maxTurns).toBe(getServiceProfile('default').maxTurns);
+  });
+
+  it('returns the cap of the profile the chat started with', async () => {
+    chatDoc.serviceProfileId = 'canadalogin';
+    const res = createResponse();
+
+    await handler({ method: 'GET', query: { chatId: 'chat-1' } }, res);
+
+    expect(res.body.maxTurns).toBe(getServiceProfile('canadalogin').maxTurns);
+    chatDoc.serviceProfileId = 'default';
   });
 });
