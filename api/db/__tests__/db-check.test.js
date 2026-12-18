@@ -108,7 +108,7 @@ describe('db-check', () => {
 
       expect(unhandled).toEqual([]);
       expect(res.statusCode).toBe(500);
-      expect(res.payload).toEqual({ message: 'Failed to complete database check' });
+      expect(res.payload).toEqual({ message: 'Server error' });
       expect(JSON.stringify(res.payload)).not.toContain('session store');
       expect(dbConnect).not.toHaveBeenCalled();
     } finally {

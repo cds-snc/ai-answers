@@ -6,6 +6,7 @@ import { createClient } from 'redis';
 import { SettingsService } from '../services/SettingsService.js';
 import { getParentDomain } from '../api/util/cookie-utils.js';
 import dbConnect from '../api/db/db-connect.js';
+import { errorLogFields } from './session-log-id.js';
 
 const _getSetting = (keys) => {
   for (const k of keys) {
@@ -68,8 +69,10 @@ const buildSessionMiddleware = (app) => {
     const redisUrl = _getSetting(['redis.url', 'REDIS_URL']) || process.env.REDIS_URL || 'redis://127.0.0.1:6379';
     console.log(`[SESSION] Connecting to Redis at: ${redisUrl}`);
     const redisClient = createClient({ url: redisUrl });
-    redisClient.on('error', (err) => console.error('[SESSION] Redis error:', err));
-    redisClient.connect().catch(console.error);
+    // A client error or a failed connect can quote the key, which contains the session ID.
+    const logRedisError = (err) => console.error('[SESSION] Redis error:', errorLogFields(err));
+    redisClient.on('error', logRedisError);
+    redisClient.connect().catch(logRedisError);
 
     sessionStore = new RedisStore({
       client: redisClient,

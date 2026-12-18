@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { EventEmitter } from 'events';
+import util from 'util';
 
 const ALLOWED = {
   remainingPoints: 59,
@@ -16,6 +17,7 @@ const {
   mockRedisSet,
   mockRedisEval,
   mockBudgetAlert,
+  redisHandlers,
 } = vi.hoisted(() => ({
   consume: vi.fn(),
   // Keys in the order the middleware charged them, across every limiter.
@@ -27,6 +29,7 @@ const {
   mockRedisEval: vi.fn().mockResolvedValue(1),
   mockGetSetting: vi.fn(),
   mockBudgetAlert: vi.fn().mockResolvedValue(true),
+  redisHandlers: {},
 }));
 
 vi.mock('rate-limiter-flexible', () => {
@@ -50,7 +53,9 @@ vi.mock('rate-limiter-flexible', () => {
 vi.mock('redis', () => ({
   createClient: vi.fn(() => ({
     connect: mockRedisConnect,
-    on: vi.fn(),
+    on: vi.fn((event, handler) => {
+      redisHandlers[event] = handler;
+    }),
     set: mockRedisSet,
     eval: mockRedisEval,
   })),
@@ -113,6 +118,8 @@ describe('rate limiter key selection', () => {
     limiterOptions.length = 0;
     consume.mockReset();
     consume.mockResolvedValue(ALLOWED);
+    mockRedisEval.mockReset();
+    mockRedisEval.mockResolvedValue(1);
     mockBudgetAlert.mockResolvedValue(true);
     useSettings();
   });
@@ -291,6 +298,51 @@ describe('rate limiter key selection', () => {
         keys: ['aianswers:chat-run:visitor:visitor-hash-redis-lock'],
         arguments: expect.any(Array),
       }),
+    );
+  });
+
+  it('does not log the session ID when a Redis client error quotes the key', async () => {
+    const rawSessionId = 'raw-sid-9f8e7d6c5b4a3f2e1d0c';
+    useSettings({ 'session.rateLimitPersistence': 'redis' });
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await initializeRateLimiter();
+
+    redisHandlers.error(Object.assign(
+      new Error(`NOSCRIPT session:${rawSessionId}`),
+      { code: 'NOSCRIPT' },
+    ));
+
+    const output = util.inspect(error.mock.calls, { depth: Infinity });
+    expect(output).not.toContain(rawSessionId);
+    expect(error).toHaveBeenCalledWith('[RateLimiter] Redis error:', { name: 'Error', code: 'NOSCRIPT' });
+  });
+
+  it('does not log the session ID when releasing the Redis chat-run lock fails', async () => {
+    const rawSessionId = 'raw-sid-9f8e7d6c5b4a3f2e1d0c';
+    useSettings({ 'session.rateLimitPersistence': 'redis' });
+    mockRedisSet.mockResolvedValue('OK');
+    mockRedisEval.mockRejectedValueOnce(new Error(`ERR aianswers:chat-run:session:${rawSessionId}`));
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await initializeRateLimiter();
+
+    const res = createResponse();
+    await rateLimiterMiddleware({
+      method: 'POST',
+      originalUrl: '/api/chat/chat-graph-run',
+      ip: '203.0.113.15',
+      sessionID: rawSessionId,
+      session: {},
+    }, res, vi.fn());
+    res.emit('finish');
+
+    await vi.waitFor(() => {
+      expect(error).toHaveBeenCalled();
+    });
+    const output = util.inspect(error.mock.calls, { depth: Infinity });
+    expect(output).not.toContain(rawSessionId);
+    expect(error).toHaveBeenCalledWith(
+      '[RateLimiter] Failed to release Redis chat-run lock',
+      { name: 'Error' },
     );
   });
 

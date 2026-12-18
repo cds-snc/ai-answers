@@ -16,6 +16,7 @@ const {
   mockClearDownloadWebPageCache,
   mockClearSearchCache,
   mockGetSettingsAudit,
+  mockGetSearchUsage,
 } = vi.hoisted(() => {
   const healthSettings = {
     'siteStatus': 'available',
@@ -34,7 +35,7 @@ const {
     'systemHealth.errorTemplateId': 'tpl-error',
     'systemHealth.failureThreshold': '5',
     'systemHealth.failureWindowMinutes': '5',
-    'systemHealth.intervalMinutes': '1',
+    'systemHealth.intervalMinutes': '30',
     'systemHealth.fastIntervalSeconds': '30',
     'systemHealth.alertRecipients': 'ops@example.com;admin@example.com',
     'systemHealth.alertTemplateId': 'tpl-health',
@@ -82,6 +83,7 @@ const {
     mockClearDownloadWebPageCache: vi.fn(async () => ({ success: true })),
     mockClearSearchCache: vi.fn(async () => ({ success: true })),
     mockGetSettingsAudit: vi.fn(async () => ({ entries: [], total: 0, filteredTotal: 0 })),
+    mockGetSearchUsage: vi.fn(async () => ({ used: 1234, limit: 10000 })),
   };
 });
 
@@ -95,6 +97,7 @@ vi.mock('../../services/DataStoreService.js', () => ({
     clearDownloadWebPageCache: mockClearDownloadWebPageCache,
     clearSearchCache: mockClearSearchCache,
     getSettingsAudit: mockGetSettingsAudit,
+    getSearchUsage: mockGetSearchUsage,
   },
 }));
 
@@ -144,6 +147,21 @@ describe('SettingsPage health section', () => {
 
   afterEach(() => {
     cleanup();
+  });
+
+  it('explains how health checks work and caps the timing fields', async () => {
+    render(React.createElement(SettingsPage, { lang: 'en' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('settings.health.howItWorks.title')).toBeTruthy();
+    });
+    for (const step of ['normal', 'fast', 'incident', 'during', 'recovery', 'manual']) {
+      expect(screen.getByText(`settings.health.howItWorks.${step}`)).toBeTruthy();
+    }
+
+    expect(screen.getByLabelText('settings.health.intervalMinutes').getAttribute('max')).toBe('1440');
+    expect(screen.getByLabelText('settings.health.failureWindowMinutes').getAttribute('max')).toBe('1440');
+    expect(screen.getByLabelText('settings.health.fastIntervalSeconds').getAttribute('max')).toBe('3600');
   });
 
   it('loads and renders the health controls', async () => {
@@ -325,6 +343,42 @@ describe('SettingsPage audit history', () => {
     expect(label.nextElementSibling).toBe(hint);
     expect(hint.nextElementSibling).toBe(toggle);
     expect(toggle.getAttribute('aria-describedby').split(' ')).toContain(hint.id);
+  });
+
+  it('shows the Canada.ca daily limit with today\'s usage in its linked hint, and saves it with General (#2026)', async () => {
+    render(React.createElement(SettingsPage, { lang: 'en' }));
+
+    const input = await screen.findByLabelText('settings.canadaCaDailyLimit.label');
+    expect(input.value).toBe('10000');
+    const hint = document.getElementById('canadaca-daily-limit-hint');
+    expect(input.getAttribute('aria-describedby').split(' ')).toContain(hint.id);
+    await waitFor(() => expect(hint.textContent).toContain('settings.canadaCaDailyLimit.usedToday'));
+
+    fireEvent.change(input, { target: { value: '30000' } });
+    fireEvent.click(screen.getByRole('button', { name: 'settings.general.saveLabel' }));
+
+    await waitFor(() => expect(mockSetSettings).toHaveBeenCalledWith(
+      expect.arrayContaining([{ key: 'search.canadaca.dailyLimit', value: '30000' }]),
+    ));
+  });
+
+  it('puts the default limit back, not 0, when the field is cleared', async () => {
+    render(React.createElement(SettingsPage, { lang: 'en' }));
+
+    const input = await screen.findByLabelText('settings.canadaCaDailyLimit.label');
+    fireEvent.change(input, { target: { value: '' } });
+    fireEvent.blur(input);
+
+    expect(input.value).toBe('10000');
+  });
+
+  it('leaves the usage out of the hint when it cannot be loaded', async () => {
+    mockGetSearchUsage.mockRejectedValueOnce(new Error('down'));
+    render(React.createElement(SettingsPage, { lang: 'en' }));
+
+    await screen.findByLabelText('settings.canadaCaDailyLimit.label');
+    const hint = document.getElementById('canadaca-daily-limit-hint');
+    expect(hint.textContent).toBe('settings.canadaCaDailyLimit.description');
   });
 
   it('enables the health Save button only while a change is pending, and disables it again once saved', async () => {

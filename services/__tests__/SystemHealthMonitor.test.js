@@ -24,6 +24,7 @@ function createMonitor(overrides = {}) {
     sendEmail: vi.fn(async () => ({ success: true })),
   };
   const loggingService = {
+    info: vi.fn(async () => {}),
     warn: vi.fn(async () => {}),
     error: vi.fn(async () => {}),
   };
@@ -126,7 +127,7 @@ describe('SystemHealthMonitor', () => {
     }
   });
 
-  it('logs the finalized polling state after the failure window clears', async () => {
+  it('logs the slow polling state once a failing dependency passes again', async () => {
     vi.stubEnv('NODE_ENV', 'development');
     const consoleLog = vi.spyOn(console, 'log').mockImplementation(() => {});
     const { monitor, dependencyChecks } = createMonitor();
@@ -137,7 +138,7 @@ describe('SystemHealthMonitor', () => {
       consoleLog.mockClear();
 
       dependencyChecks[SYSTEM_HEALTH_CATEGORY.LLM].mockResolvedValue({ status: 'connected' });
-      await monitor.runCycle(6001);
+      await monitor.runCycle(2000);
 
       const llmLog = consoleLog.mock.calls.find(([, state]) => (
         state?.category === SYSTEM_HEALTH_CATEGORY.LLM
@@ -244,49 +245,65 @@ describe('SystemHealthMonitor', () => {
     expect(notifyService.sendEmail).toHaveBeenCalledWith(expect.objectContaining({
       templateId: 'tpl-error',
       personalisation: expect.objectContaining({
-        interval: '5',
+        interval: '300',
         count: '2',
         serviceName: 'AI Answers',
         cause: SYSTEM_HEALTH_CATEGORY.LLM,
+        status: 'error',
       }),
     }));
   });
 
-  it('stays on the fast interval until the failure window expires without reaching the threshold', async () => {
-    const { monitor, dependencyChecks } = createMonitor();
-    dependencyChecks[SYSTEM_HEALTH_CATEGORY.LLM].mockResolvedValue({ status: 'error' });
+  it('reads the check interval and failure window as minutes and the fast interval as seconds', () => {
+    const { monitor, settingsService } = createMonitor();
+    settingsService.cache['systemHealth.intervalMinutes'] = '30';
+    settingsService.cache['systemHealth.failureWindowMinutes'] = '10';
+    settingsService.cache['systemHealth.fastIntervalSeconds'] = '60';
 
-    await monitor.runCycle(1000);
-    expect(monitor.getNextRunDelay({ intervalMs: 1800000, fastIntervalMs: 30000 })).toBe(30000);
-
-    dependencyChecks[SYSTEM_HEALTH_CATEGORY.LLM].mockResolvedValue({ status: 'connected' });
-    await monitor.runCycle(2000);
-    expect(monitor.getNextRunDelay({ intervalMs: 1800000, fastIntervalMs: 30000 })).toBe(30000);
-
-    await monitor.runCycle(6000);
-    expect(monitor.getNextRunDelay({ intervalMs: 1800000, fastIntervalMs: 30000 })).toBe(30000);
-
-    await monitor.runCycle(6001);
-    expect(monitor.getNextRunDelay({ intervalMs: 1800000, fastIntervalMs: 30000 })).toBe(1800000);
+    expect(monitor.getHealthConfig()).toEqual(expect.objectContaining({
+      intervalMs: 30 * 60_000,
+      windowMs: 10 * 60_000,
+      fastIntervalMs: 60_000,
+    }));
   });
 
-  it('prunes threshold-level failures after the window expires once the service recovers', async () => {
-    const { monitor, settingsService, dependencyChecks, notifyService } = createMonitor();
-    settingsService.cache['systemHealth.autoDisableOnError'] = 'false';
+  it('defaults to a 30-minute check interval and a 5-minute failure window when nothing is saved', () => {
+    const { monitor } = createMonitor();
+
+    expect(monitor.getHealthConfig()).toEqual(expect.objectContaining({
+      intervalMs: 30 * 60_000,
+      windowMs: 5 * 60_000,
+      fastIntervalMs: 30_000,
+    }));
+  });
+
+  it('stops fast checking as soon as the failing dependency passes again', async () => {
+    const { monitor, dependencyChecks } = createMonitor();
+    const config = { intervalMs: 1800000, fastIntervalMs: 30000 };
     dependencyChecks[SYSTEM_HEALTH_CATEGORY.LLM].mockResolvedValue({ status: 'error' });
 
     await monitor.runCycle(1000);
-    await monitor.runCycle(2000);
-
-    expect(notifyService.sendEmail).toHaveBeenCalledTimes(2);
-    expect(monitor.getFailureCount(SYSTEM_HEALTH_CATEGORY.LLM, 2000, 5000)).toBe(2);
+    expect(monitor.getNextRunDelay(config)).toBe(30000);
 
     dependencyChecks[SYSTEM_HEALTH_CATEGORY.LLM].mockResolvedValue({ status: 'connected' });
-    await monitor.runCycle(7001);
+    await monitor.runCycle(31000);
+    expect(monitor.getFailureCount(SYSTEM_HEALTH_CATEGORY.LLM, 31000)).toBe(0);
+    expect(monitor.getNextRunDelay(config)).toBe(1800000);
+  });
 
-    expect(monitor.getFailureCount(SYSTEM_HEALTH_CATEGORY.LLM, 7001, 5000)).toBe(0);
-    expect(monitor.getNextRunDelay({ intervalMs: 1800000, fastIntervalMs: 30000 })).toBe(1800000);
-    expect(notifyService.sendEmail).toHaveBeenCalledTimes(2);
+  it('only counts failures in a row toward the threshold', async () => {
+    const { monitor, settingsService, dependencyChecks, notifyService } = createMonitor();
+    dependencyChecks[SYSTEM_HEALTH_CATEGORY.LLM]
+      .mockResolvedValueOnce({ status: 'error' })
+      .mockResolvedValueOnce({ status: 'connected' })
+      .mockResolvedValueOnce({ status: 'error' });
+
+    await monitor.runCycle(1000);
+    await monitor.runCycle(2000);
+    await expect(monitor.runCycle(3000)).resolves.toEqual({ statusChanged: false });
+
+    expect(settingsService.cache.siteStatus).toBe('available');
+    expect(notifyService.sendEmail).not.toHaveBeenCalled();
   });
 
   it('clears stale failures for healthy categories so another category can trigger the outage', async () => {
@@ -344,23 +361,26 @@ describe('SystemHealthMonitor', () => {
     );
   });
 
-  it('sends an outage email on each failing cycle while the site remains unavailable', async () => {
+  it('sends one outage email per incident, not one per failing check', async () => {
     const { monitor, notifyService, dependencyChecks } = createMonitor();
     dependencyChecks[SYSTEM_HEALTH_CATEGORY.SEARCH].mockResolvedValue({ status: 'error' });
 
     await monitor.runCycle(1000);
     await monitor.runCycle(2000);
     await monitor.runCycle(3000);
+    await monitor.runCycle(4000);
 
-    expect(notifyService.sendEmail).toHaveBeenCalledTimes(4);
+    // One email to each of the two recipients, sent when the site went down.
+    expect(notifyService.sendEmail).toHaveBeenCalledTimes(2);
     expect(notifyService.sendEmail).toHaveBeenCalledWith(expect.objectContaining({
       email: 'ops@example.com',
+      templateId: 'tpl-health',
       personalisation: expect.objectContaining({
         service: SYSTEM_HEALTH_CATEGORY.SEARCH,
         serviceName: 'AI Answers',
         cause: SYSTEM_HEALTH_CATEGORY.SEARCH,
         count: '2',
-        windowSeconds: '5',
+        windowSeconds: '300',
         environment: expect.any(String),
         errorMessage: expect.any(String),
       }),
@@ -373,44 +393,222 @@ describe('SystemHealthMonitor', () => {
     }));
   });
 
-  it('keeps the original outage category for repeated outage emails until recovery', async () => {
+  it('does not email again when another dependency fails during the same outage', async () => {
     const { monitor, notifyService, dependencyChecks } = createMonitor();
-
     dependencyChecks[SYSTEM_HEALTH_CATEGORY.LLM].mockResolvedValue({ status: 'error' });
-    dependencyChecks[SYSTEM_HEALTH_CATEGORY.DATABASE]
-      .mockResolvedValueOnce({ status: 'connected' })
-      .mockResolvedValueOnce({ status: 'error' })
-      .mockResolvedValueOnce({ status: 'error' });
-    dependencyChecks[SYSTEM_HEALTH_CATEGORY.SEARCH].mockResolvedValue({ status: 'connected' });
 
     await monitor.runCycle(1000);
     await monitor.runCycle(2000);
+    dependencyChecks[SYSTEM_HEALTH_CATEGORY.DATABASE].mockResolvedValue({ status: 'error' });
     await monitor.runCycle(3000);
+    await monitor.runCycle(4000);
 
-    expect(notifyService.sendEmail).toHaveBeenCalledTimes(4);
+    expect(notifyService.sendEmail).toHaveBeenCalledTimes(2);
     expect(notifyService.sendEmail).toHaveBeenNthCalledWith(1, expect.objectContaining({
+      personalisation: expect.objectContaining({ cause: SYSTEM_HEALTH_CATEGORY.LLM }),
+    }));
+  });
+
+  it('checks on the fast interval for the first 30 minutes of an outage, then the normal interval', async () => {
+    const { monitor, dependencyChecks } = createMonitor();
+    const config = { intervalMs: 1800000, fastIntervalMs: 60000 };
+    dependencyChecks[SYSTEM_HEALTH_CATEGORY.LLM].mockResolvedValue({ status: 'error' });
+
+    await monitor.runCycle(1000);
+    await monitor.runCycle(2000);
+
+    expect(monitor.getNextRunDelay(config, 2000)).toBe(60000);
+    expect(monitor.getNextRunDelay(config, 2000 + 29 * 60_000)).toBe(60000);
+    await monitor.runCycle(2000 + 30 * 60_000);
+    expect(monitor.getNextRunDelay(config, 2000 + 30 * 60_000)).toBe(1800000);
+  });
+
+  it('never lets the failure window be too short to reach the threshold', () => {
+    const { monitor, settingsService } = createMonitor();
+    settingsService.cache['systemHealth.failureThreshold'] = '5';
+    settingsService.cache['systemHealth.failureWindowMinutes'] = '5';
+    settingsService.cache['systemHealth.fastIntervalSeconds'] = '120';
+
+    // 5 checks 2 minutes apart need 10 minutes, not 5.
+    expect(monitor.getHealthConfig().windowMs).toBe(10 * 60_000);
+  });
+
+  it('sets the site back to available after two passing cycles in a row and sends one recovered email', async () => {
+    const { monitor, settingsService, notifyService, dependencyChecks } = createMonitor();
+    dependencyChecks[SYSTEM_HEALTH_CATEGORY.SEARCH].mockResolvedValue({ status: 'error' });
+    await monitor.runCycle(1000);
+    await monitor.runCycle(2000);
+    expect(settingsService.cache.siteStatus).toBe('unavailable');
+    notifyService.sendEmail.mockClear();
+
+    dependencyChecks[SYSTEM_HEALTH_CATEGORY.SEARCH].mockResolvedValue({ status: 'connected' });
+    await expect(monitor.runCycle(3000)).resolves.toEqual({ statusChanged: false });
+    expect(settingsService.cache.siteStatus).toBe('unavailable');
+    expect(notifyService.sendEmail).not.toHaveBeenCalled();
+
+    await expect(monitor.runCycle(4000)).resolves.toEqual({
+      statusChanged: true,
+      recovered: true,
+      category: SYSTEM_HEALTH_CATEGORY.SEARCH,
+    });
+    expect(settingsService.cache.siteStatus).toBe('available');
+    expect(settingsService.set).toHaveBeenCalledWith('siteStatus', 'available', expect.objectContaining({
+      actorEmail: 'System health monitor',
+      source: 'system',
+      previousValue: 'unavailable',
+    }));
+    expect(notifyService.sendEmail).toHaveBeenCalledTimes(2);
+    expect(notifyService.sendEmail).toHaveBeenCalledWith(expect.objectContaining({
+      email: 'ops@example.com',
+      templateId: 'tpl-error',
       personalisation: expect.objectContaining({
-        service: SYSTEM_HEALTH_CATEGORY.LLM,
-        cause: SYSTEM_HEALTH_CATEGORY.LLM,
+        cause: SYSTEM_HEALTH_CATEGORY.SEARCH,
+        status: 'recovered',
+        errorMessage: expect.stringContaining('set back to available'),
       }),
     }));
-    expect(notifyService.sendEmail).toHaveBeenNthCalledWith(3, expect.objectContaining({
+    expect(monitor.getNextRunDelay({ intervalMs: 1800000, fastIntervalMs: 60000 })).toBe(1800000);
+  });
+
+  it('starts the recovery count again when a check fails between passes', async () => {
+    const { monitor, settingsService, dependencyChecks } = createMonitor();
+    const search = dependencyChecks[SYSTEM_HEALTH_CATEGORY.SEARCH];
+    search.mockResolvedValue({ status: 'error' });
+    await monitor.runCycle(1000);
+    await monitor.runCycle(2000);
+
+    search.mockResolvedValueOnce({ status: 'connected' })
+      .mockResolvedValueOnce({ status: 'error' })
+      .mockResolvedValueOnce({ status: 'connected' });
+    await monitor.runCycle(3000);
+    await monitor.runCycle(4000);
+    await monitor.runCycle(5000);
+    expect(settingsService.cache.siteStatus).toBe('unavailable');
+
+    search.mockResolvedValue({ status: 'connected' });
+    await monitor.runCycle(6000);
+    expect(settingsService.cache.siteStatus).toBe('available');
+  });
+
+  it('waits for every enabled check to pass before recovering', async () => {
+    const { monitor, settingsService, dependencyChecks } = createMonitor();
+    dependencyChecks[SYSTEM_HEALTH_CATEGORY.LLM].mockResolvedValue({ status: 'error' });
+    await monitor.runCycle(1000);
+    await monitor.runCycle(2000);
+
+    dependencyChecks[SYSTEM_HEALTH_CATEGORY.LLM].mockResolvedValue({ status: 'connected' });
+    dependencyChecks[SYSTEM_HEALTH_CATEGORY.DATABASE].mockResolvedValue({ status: 'error' });
+    await monitor.runCycle(3000);
+    await monitor.runCycle(4000);
+
+    expect(settingsService.cache.siteStatus).toBe('unavailable');
+  });
+
+  it('never turns on a site that a person set unavailable', async () => {
+    const { monitor, settingsService, notifyService, dependencyChecks } = createMonitor();
+    settingsService.cache.siteStatus = 'unavailable';
+    dependencyChecks[SYSTEM_HEALTH_CATEGORY.LLM].mockResolvedValue({ status: 'error' });
+    await monitor.runCycle(1000);
+    await monitor.runCycle(2000);
+
+    dependencyChecks[SYSTEM_HEALTH_CATEGORY.LLM].mockResolvedValue({ status: 'connected' });
+    await expect(monitor.runCycle(3000)).resolves.toEqual({ statusChanged: false });
+    await expect(monitor.runCycle(4000)).resolves.toEqual({
+      statusChanged: false,
+      recovered: true,
+      category: SYSTEM_HEALTH_CATEGORY.LLM,
+    });
+
+    expect(settingsService.cache.siteStatus).toBe('unavailable');
+    expect(settingsService.set).not.toHaveBeenCalledWith('siteStatus', expect.anything(), expect.anything());
+    expect(notifyService.sendEmail).toHaveBeenCalledWith(expect.objectContaining({
       personalisation: expect.objectContaining({
-        service: SYSTEM_HEALTH_CATEGORY.LLM,
-        cause: SYSTEM_HEALTH_CATEGORY.LLM,
+        status: 'recovered',
+        errorMessage: expect.stringContaining('site status was not changed'),
       }),
     }));
   });
 
-  it('backs off exponentially while unavailable and resets when available', () => {
-    const { monitor, settingsService } = createMonitor();
-    settingsService.cache.siteStatus = 'unavailable';
-
-    expect(monitor.getNextRunDelay({ intervalMs: 1000 })).toBe(2000);
-    expect(monitor.getNextRunDelay({ intervalMs: 1000 })).toBe(4000);
+  it('leaves the site alone once a person turns it back on during an outage', async () => {
+    const { monitor, settingsService, notifyService, dependencyChecks } = createMonitor();
+    dependencyChecks[SYSTEM_HEALTH_CATEGORY.LLM].mockResolvedValue({ status: 'error' });
+    await monitor.runCycle(1000);
+    await monitor.runCycle(2000);
+    notifyService.sendEmail.mockClear();
+    settingsService.set.mockClear();
 
     settingsService.cache.siteStatus = 'available';
-    expect(monitor.getNextRunDelay({ intervalMs: 1000 })).toBe(1000);
+    dependencyChecks[SYSTEM_HEALTH_CATEGORY.LLM].mockResolvedValue({ status: 'connected' });
+    await monitor.runCycle(3000);
+    await monitor.runCycle(4000);
+
+    expect(settingsService.set).not.toHaveBeenCalled();
+    expect(notifyService.sendEmail).not.toHaveBeenCalled();
+  });
+
+  it('waits for a new run of failures before taking down a site a person turned back on', async () => {
+    const { monitor, settingsService, notifyService, dependencyChecks } = createMonitor();
+    dependencyChecks[SYSTEM_HEALTH_CATEGORY.LLM].mockResolvedValue({ status: 'error' });
+    await monitor.runCycle(1000);
+    await monitor.runCycle(2000);
+    notifyService.sendEmail.mockClear();
+
+    settingsService.cache.siteStatus = 'available';
+    await expect(monitor.runCycle(3000)).resolves.toEqual({ statusChanged: false });
+    expect(settingsService.cache.siteStatus).toBe('available');
+    expect(notifyService.sendEmail).not.toHaveBeenCalled();
+
+    await expect(monitor.runCycle(4000)).resolves.toMatchObject({ statusChanged: true });
+    expect(settingsService.cache.siteStatus).toBe('unavailable');
+  });
+
+  it('disables the site when a person ends maintenance while a dependency is still failing', async () => {
+    const { monitor, settingsService, dependencyChecks } = createMonitor();
+    settingsService.cache.siteStatus = 'unavailable';
+    dependencyChecks[SYSTEM_HEALTH_CATEGORY.DATABASE].mockResolvedValue({ status: 'error' });
+    await monitor.runCycle(1000);
+    await monitor.runCycle(2000);
+
+    settingsService.cache.siteStatus = 'available';
+    await expect(monitor.runCycle(3000)).resolves.toMatchObject({
+      statusChanged: true,
+      category: SYSTEM_HEALTH_CATEGORY.DATABASE,
+    });
+    expect(settingsService.cache.siteStatus).toBe('unavailable');
+  });
+
+  it('disables the site when auto-disable is turned on during an outage it was ignoring', async () => {
+    const { monitor, settingsService, dependencyChecks } = createMonitor();
+    settingsService.cache['systemHealth.autoDisableOnError'] = 'false';
+    dependencyChecks[SYSTEM_HEALTH_CATEGORY.LLM].mockResolvedValue({ status: 'error' });
+    await monitor.runCycle(1000);
+    await monitor.runCycle(2000);
+    expect(settingsService.cache.siteStatus).toBe('available');
+
+    settingsService.cache['systemHealth.autoDisableOnError'] = 'true';
+    await expect(monitor.runCycle(3000)).resolves.toMatchObject({ statusChanged: true });
+    expect(settingsService.cache.siteStatus).toBe('unavailable');
+  });
+
+  it('sends one error email and one recovered email when auto-disable is off', async () => {
+    const { monitor, settingsService, notifyService, dependencyChecks } = createMonitor();
+    settingsService.cache['systemHealth.autoDisableOnError'] = 'false';
+    dependencyChecks[SYSTEM_HEALTH_CATEGORY.LLM].mockResolvedValue({ status: 'error' });
+
+    for (const now of [1000, 2000, 3000, 4000]) await monitor.runCycle(now);
+    expect(notifyService.sendEmail).toHaveBeenCalledTimes(2);
+
+    dependencyChecks[SYSTEM_HEALTH_CATEGORY.LLM].mockResolvedValue({ status: 'connected' });
+    await monitor.runCycle(5000);
+    await monitor.runCycle(6000);
+
+    expect(notifyService.sendEmail).toHaveBeenCalledTimes(4);
+    expect(notifyService.sendEmail).toHaveBeenLastCalledWith(expect.objectContaining({
+      templateId: 'tpl-error',
+      personalisation: expect.objectContaining({ status: 'recovered' }),
+    }));
+    expect(settingsService.cache.siteStatus).toBe('available');
+    expect(settingsService.set).not.toHaveBeenCalledWith('siteStatus', expect.anything(), expect.anything());
   });
 
   it('emails every alert recipient with the error template when the anonymous chat budget runs out', async () => {
@@ -428,6 +626,7 @@ describe('SystemHealthMonitor', () => {
         cause: 'anonymous-chat-budget',
         count: '300',
         interval: '600',
+        status: 'error',
       }),
     }));
     expect(notifyService.sendEmail).toHaveBeenCalledWith(expect.objectContaining({ email: 'admin@example.com' }));
@@ -455,5 +654,31 @@ describe('SystemHealthMonitor', () => {
       'system',
       expect.any(Error)
     );
+  });
+
+  it('sends the Coveo daily limit alert with the error template (#2026)', async () => {
+    const { monitor, notifyService } = createMonitor();
+
+    const sent = await monitor.sendCoveoDailyLimitAlert({ limit: 10000 });
+
+    expect(sent).toBe(true);
+    expect(notifyService.sendEmail).toHaveBeenCalledWith(expect.objectContaining({
+      email: 'ops@example.com',
+      templateId: 'tpl-error',
+      personalisation: expect.objectContaining({
+        service: 'canada-ca-search-daily-limit',
+        count: '10000',
+        interval: '86400',
+        status: 'error',
+      }),
+    }));
+  });
+
+  it('skips the Coveo daily limit alert when there is no error template', async () => {
+    const { monitor, settingsService, notifyService } = createMonitor();
+    settingsService.cache['systemHealth.errorTemplateId'] = '';
+
+    await expect(monitor.sendCoveoDailyLimitAlert({ limit: 10000 })).resolves.toBe(false);
+    expect(notifyService.sendEmail).not.toHaveBeenCalled();
   });
 });

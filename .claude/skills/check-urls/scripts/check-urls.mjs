@@ -2,7 +2,8 @@
 // Check every URL found in a folder and report broken links and redirects.
 // Usage: node check-urls.mjs <folder> [--output report.md] [--ignore .urlcheck-ignore]
 //        [--concurrency 8] [--timeout 20000]
-// Exit code: 1 if any URL is broken or redirects, 0 otherwise, 2 on a script error.
+// Exit code: 1 if any URL is broken or redirects, 0 otherwise (unreachable,
+// blocked and minor-redirect URLs alone don't fail the run), 2 on a script error.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -81,7 +82,8 @@ function scanFile(file) {
       if (url.includes('${')) continue; // template literal, not a real URL
       const loc = { file: path.relative(process.cwd(), file).replace(/\\/g, '/'), line: idx + 1 };
       if (!found.has(url)) found.set(url, []);
-      found.get(url).push(loc);
+      // A URL repeated on one line is listed once.
+      if (!found.get(url).some((l) => l.file === loc.file && l.line === loc.line)) found.get(url).push(loc);
     }
   });
 }
@@ -125,33 +127,62 @@ function isLanguageSwitch(url, target) {
   return stripped.href !== from.href && norm(stripped) === norm(to);
 }
 
-async function checkOnce(url, followLanguageSwitch = true, cookie = undefined) {
+// A minor redirect reaches the same page by a slightly different address: a
+// trailing slash added or removed, "www." added or removed, or http upgraded
+// to https. A downgrade from https to http is never minor.
+function isMinorRedirect(url, target) {
+  const from = new URL(url);
+  const to = new URL(target);
+  if (from.protocol === 'https:' && to.protocol === 'http:') return false;
+  const host = (u) => u.hostname.replace(/^www\./, '');
+  const pathname = (u) => u.pathname.replace(/\/+$/, '');
+  return host(from) === host(to) && pathname(from) === pathname(to) && from.search === to.search;
+}
+
+async function checkOnce(url, followHop = true, cookie = undefined) {
   try {
-    // Some servers reject, mishandle or never answer HEAD; confirm with GET
-    // before calling it broken.
+    // Some servers reject, mishandle or never answer HEAD, and Canada.ca
+    // sometimes answers HEAD for a live page with a 302 to /errors/404.html.
+    // Only a 2xx from HEAD is trusted; anything else is confirmed with GET.
     let res = await request(url, 'HEAD', cookie).catch(() => null);
-    if (!res || res.status >= 400) res = await request(url, 'GET', cookie);
+    if (!res || res.status >= 300) res = await request(url, 'GET', cookie);
     if (res.status >= 300 && res.status < 400) {
       const loc = res.headers.get('location');
       if (!loc) return { url, kind: 'redirect', status: res.status, target: '(no Location header)' };
       const target = new URL(loc, url).href;
       // Canada.ca (and others) answer dead pages with a 302 to an error page instead of a 404.
-      if (/\/errors?\/|\b404\b|not-?found/i.test(new URL(target).pathname)) {
+      if (/\/errors?\/|\/errorpage\/|\b404\b|not-?found/i.test(new URL(target).pathname)) {
         return { url, kind: 'broken', error: `HTTP ${res.status} redirect to error page ${target}` };
       }
-      if (followLanguageSwitch && isLanguageSwitch(url, target)) {
+      // Language switches and minor redirects are excused for one hop; the
+      // destination is still checked like any other URL.
+      const hop = !followHop ? null : isLanguageSwitch(url, target) ? 'Language switch' : isMinorRedirect(url, target) ? 'Minor redirect' : null;
+      if (hop) {
         // Switches usually store the language in a cookie; send it on, as a browser would.
         const setCookie = res.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
         const dest = await checkOnce(target, false, setCookie || undefined);
-        if (dest.kind === 'ok') return { url, kind: 'ok', status: dest.status, languageSwitch: target };
-        if (dest.kind === 'broken') return { url, kind: 'broken', error: `Language switch to ${target}, which failed: ${dest.error}` };
-        return { url, kind: 'redirect', status: dest.status, target: dest.target, via: target };
+        if (dest.kind === 'ok') {
+          return hop === 'Language switch'
+            ? { url, kind: 'ok', status: dest.status, languageSwitch: target }
+            : { url, kind: 'ok', status: dest.status, minorRedirect: target, redirectStatus: res.status };
+        }
+        if (dest.kind === 'redirect') return { url, kind: 'redirect', status: dest.status, target: dest.target, via: target, viaKind: hop };
+        return { ...dest, url, error: `${hop} to ${target}, which failed: ${dest.error}` };
       }
       return { url, kind: 'redirect', status: res.status, target };
     }
+    // Some sites (e.g. crtc.gc.ca, lois-laws.justice.gc.ca) answer every
+    // automated request with 403, even from Canada with a browser User-Agent.
+    if (res.status === 403) return { url, kind: 'blocked', error: 'HTTP 403' };
     if (res.status >= 400) return { url, kind: 'broken', error: `HTTP ${res.status}` };
     return { url, kind: 'ok', status: res.status };
   } catch (err) {
+    // No TCP connection at all. Some government sites silently drop traffic
+    // from outside Canada or from cloud IPs (e.g. GitHub's runners), so this
+    // says nothing about whether the page is live.
+    if (err.cause?.code === 'UND_ERR_CONNECT_TIMEOUT') {
+      return { url, kind: 'unreachable', error: `${err.message} (${err.cause.code})` };
+    }
     const cause = err.cause?.code || err.cause?.message;
     const msg = err.name === 'AbortError' ? `Timeout after ${timeoutMs / 1000}s` : cause ? `${err.message} (${cause})` : err.message;
     return { url, kind: 'broken', error: msg };
@@ -188,7 +219,10 @@ await Promise.all(Array.from({ length: Math.min(concurrency, toCheck.length) }, 
 // --- report
 const broken = results.filter((r) => r.kind === 'broken').sort((a, b) => a.url.localeCompare(b.url));
 const redirects = results.filter((r) => r.kind === 'redirect').sort((a, b) => a.url.localeCompare(b.url));
-// Passing URLs are only counted, never listed: the report is for what needs fixing.
+const unreachable = results.filter((r) => r.kind === 'unreachable').sort((a, b) => a.url.localeCompare(b.url));
+const blocked = results.filter((r) => r.kind === 'blocked').sort((a, b) => a.url.localeCompare(b.url));
+const minorRedirects = results.filter((r) => r.minorRedirect).sort((a, b) => a.url.localeCompare(b.url));
+// Other passing URLs are only counted, never listed: the report is for what needs fixing.
 const langSwitches = results.filter((r) => r.languageSwitch);
 const where = (url) => found.get(url).map((l) => `\`${l.file}:${l.line}\``).join(', ');
 
@@ -200,6 +234,9 @@ out.push(`- Ignored (\`${ignoreFile}\`): ${ignored.length}`);
 out.push(`- Checked: ${toCheck.length}`);
 out.push(`- Broken: ${broken.length}`);
 out.push(`- Redirects: ${redirects.length}`);
+out.push(`- Unreachable from CI (not counted as failures): ${unreachable.length}`);
+out.push(`- Blocked, HTTP 403 (not counted as failures): ${blocked.length}`);
+out.push(`- Minor redirects (destination checked and OK, not counted as failures): ${minorRedirects.length}`);
 out.push(`- Language switches (destination checked and OK): ${langSwitches.length}`, '');
 out.push('## Broken', '');
 if (!broken.length) out.push('None.');
@@ -208,14 +245,28 @@ out.push('', '## Redirects', '');
 if (!redirects.length) out.push('None.');
 for (const r of redirects) {
   out.push(`- ${r.url}`);
-  if (r.via) out.push(`  - Language switch to ${r.via}, which then redirects`);
-  out.push(`  - ${r.status} → ${r.target}`, `  - Found in: ${where(r.url)}`);
+  if (r.via) out.push(`  - ${r.viaKind} to ${r.via}, which then redirects`);
+  out.push(`  - ${r.status} → ${r.target}`);
+  if (/^https:/.test(r.url) && /^http:/.test(r.target)) out.push('  - Downgrades to http: keep the https URL rather than using this destination');
+  out.push(`  - Found in: ${where(r.url)}`);
 }
+out.push('', '## Unreachable from CI (check manually)', '');
+out.push('The server never accepted a connection. Some sites block traffic from outside Canada or from cloud providers, so open these in a browser before treating them as dead.', '');
+if (!unreachable.length) out.push('None.');
+for (const r of unreachable) out.push(`- ${r.url}`, `  - Error: ${r.error}`, `  - Found in: ${where(r.url)}`);
+out.push('', '## Blocked (check manually)', '');
+out.push('The server answered HTTP 403. Some sites refuse all automated requests, or requests from outside Canada, so open these in a browser before treating them as dead.', '');
+if (!blocked.length) out.push('None.');
+for (const r of blocked) out.push(`- ${r.url}`, `  - Error: ${r.error}`, `  - Found in: ${where(r.url)}`);
+out.push('', '## Minor redirects', '');
+out.push('The same page at a slightly different address (trailing slash, "www." or http to https). The destination works. Update these when convenient.', '');
+if (!minorRedirects.length) out.push('None.');
+for (const r of minorRedirects) out.push(`- ${r.url}`, `  - ${r.redirectStatus} → ${r.minorRedirect}`, `  - Found in: ${where(r.url)}`);
 const report = out.join('\n') + '\n';
 
 if (output) {
   fs.writeFileSync(output, report);
   console.log(`Report written to ${output}`);
 }
-console.log(`Checked ${toCheck.length} URLs (${ignored.length} ignored): ${broken.length} broken, ${redirects.length} redirecting.`);
+console.log(`Checked ${toCheck.length} URLs (${ignored.length} ignored): ${broken.length} broken, ${redirects.length} redirecting, ${unreachable.length} unreachable, ${blocked.length} blocked, ${minorRedirects.length} minor redirects.`);
 process.exit(broken.length || redirects.length ? 1 : 0);

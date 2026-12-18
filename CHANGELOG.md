@@ -1,5 +1,72 @@
 # Changelog
 
+## [1.221.0](https://github.com/cds-snc/ai-answers/compare/v1.220.2...v1.221.0) (2026-12-17)
+
+
+### Features
+
+* add copy chat button ([17ec81d](https://github.com/cds-snc/ai-answers/commit/17ec81dd1bb5c10122e3d9d2e1cb52e8940389b3))
+
+
+### Bug Fixes
+
+* omit raw session IDs from error logs and duplicate-key reports ([a98b5dc](https://github.com/cds-snc/ai-answers/commit/a98b5dc3e59b68f43aa4247bb68b03fd4cd5d5da))
+* omit session IDs from integrity error responses and Redis logs ([b6bcc3d](https://github.com/cds-snc/ai-answers/commit/b6bcc3de49521fbe3d1f24fb76570c272d154a26))
+* return a 500 when withProtection checks throw ([5968625](https://github.com/cds-snc/ai-answers/commit/5968625af50fb7a764c115116f75b6f6bcb7cac0))
+
+## [1.220.2](https://github.com/cds-snc/ai-answers/compare/v1.220.1...v1.220.2) (2026-12-15)
+
+
+### Bug Fixes
+
+* add more urls to DND scenario and fix a few in depts ([d01b789](https://github.com/cds-snc/ai-answers/commit/d01b789018b6d51a009774d2dcc55a21ad0ab481))
+* catch dates in eval-informed additions ([50c2a9b](https://github.com/cds-snc/ai-answers/commit/50c2a9bef80924097929899f55b63ee69857fe8d))
+* cra dates issues ([a9085b0](https://github.com/cds-snc/ai-answers/commit/a9085b07510cfc1f0feafe5e4a5cc789b1da56a9))
+* update broken scenario URLs, NSERC names and the on-site presence rule, and CRA due dates. Tested in preview ([f3d95f7](https://github.com/cds-snc/ai-answers/commit/f3d95f7cb8fa324be7b3fff2a5bfc70d2ecd0d54))
+
+## [1.220.1](https://github.com/cds-snc/ai-answers/compare/v1.220.0...v1.220.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* stop the scenario URL check reporting live pages as broken ([2bcce7c](https://github.com/cds-snc/ai-answers/commit/2bcce7c3c3329eab756f598242603c6a43515d09))
+
+## [1.220.0](https://github.com/cds-snc/ai-answers/compare/v1.219.0...v1.220.0) (2026-12-15)
+
+
+### Features
+
+* auto-recover after health check outages, one email per outage. ([#2121](https://github.com/cds-snc/ai-answers/issues/2121)) ([4ddb2dc](https://github.com/cds-snc/ai-answers/commit/4ddb2dc7c4519324e82991e34a2c8af83a6d6a9d))
+
+## [1.219.0](https://github.com/cds-snc/ai-answers/compare/v1.218.3...v1.219.0) (2026-12-13)
+
+
+### Features
+
+* add a daily limit on canada.ca search requests ([a00e488](https://github.com/cds-snc/ai-answers/commit/a00e488109af55b2be0aa87f59d5f31dbc60c141))
+* fail over between search providers and never answer without search ([6f021b0](https://github.com/cds-snc/ai-answers/commit/6f021b0eed60837c5173bd5618a0d2b35d81eeb5))
+* fail over between search providers and never answer without search ([389a91e](https://github.com/cds-snc/ai-answers/commit/389a91e9720a882e04fad65ffd81b271489df413))
+
+
+### Bug Fixes
+
+* retry and clear input ([eebbd7e](https://github.com/cds-snc/ai-answers/commit/eebbd7ede9c60cd69861a7c35cc8b8ecdc5d8474))
+
+
+### Documentation
+
+* explain health check timing ([86d5227](https://github.com/cds-snc/ai-answers/commit/86d5227e01621bad0f54858ecea66d7198cf74fe))
+
+
+### Miscellaneous Chores
+
+* remove unused MetricsService.calculateMetrics ([a7aa5c4](https://github.com/cds-snc/ai-answers/commit/a7aa5c4a425a94cd5b7e14b238e4a9367ab3c8ab))
+
+
+### Code Refactoring
+
+* remove unused MetricsService.calculateMetrics ([a1abacc](https://github.com/cds-snc/ai-answers/commit/a1abacc362ed852cb6ebf258e591174ed9e675e9))
+
 ## [1.218.3](https://github.com/cds-snc/ai-answers/compare/v1.218.2...v1.218.3) (2026-12-09)
 
 

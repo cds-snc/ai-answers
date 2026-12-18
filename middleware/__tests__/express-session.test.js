@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import util from 'util';
 import createSessionMiddleware, { resolveSessionSecret } from '../express-session.js';
 
 const {
@@ -39,7 +40,9 @@ vi.mock('connect-mongo', () => ({
 }));
 
 vi.mock('connect-redis', () => ({
-  RedisStore: vi.fn(() => ({ type: 'redis-store' })),
+  RedisStore: vi.fn(function RedisStore() {
+    this.type = 'redis-store';
+  }),
 }));
 
 vi.mock('redis', () => ({
@@ -110,6 +113,61 @@ describe('express-session middleware', () => {
 
     expect(authReq.session.cookie.maxAge).toBe(1 * 60 * 1000);
     expect(authNext).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not log the session ID when the Redis client errors', async () => {
+    const rawSessionId = 'raw-sid-9f8e7d6c5b4a3f2e1d0c';
+    vi.resetModules();
+    const originalGetSetting = mockGetSetting.getMockImplementation();
+    mockGetSetting.mockImplementation((keys) => {
+      const key = Array.isArray(keys) ? keys[0] : keys;
+      if (key === 'session.type') return 'redis';
+      if (key === 'session.secret') return 'test-secret';
+      return undefined;
+    });
+
+    const handlers = {};
+    const connectError = Object.assign(
+      new Error(`connect failed aianswers:sess:${rawSessionId}`),
+      { code: 'ECONNREFUSED' },
+    );
+    const { createClient } = await import('redis');
+    const originalCreateClient = createClient.getMockImplementation();
+    createClient.mockImplementation(() => ({
+      on: vi.fn((event, handler) => {
+        handlers[event] = handler;
+      }),
+      connect: vi.fn(() => Promise.reject(connectError)),
+    }));
+
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const { default: createFreshSessionMiddleware } = await import('../express-session.js');
+      const middleware = createFreshSessionMiddleware({ set: vi.fn() });
+      const res = {
+        writeHead: vi.fn((...args) => args),
+        getHeader: vi.fn(() => undefined),
+        setHeader: vi.fn(),
+      };
+      middleware({ session: { cookie: {} }, get: vi.fn() }, res, vi.fn());
+
+      await vi.waitFor(() => {
+        expect(error).toHaveBeenCalledWith('[SESSION] Redis error:', { name: 'Error', code: 'ECONNREFUSED' });
+      });
+
+      handlers.error(Object.assign(
+        new Error(`ReplyError aianswers:sess:${rawSessionId}`),
+        { code: 'ERR' },
+      ));
+
+      const output = util.inspect(error.mock.calls, { depth: Infinity });
+      expect(output).not.toContain(rawSessionId);
+      expect(error).toHaveBeenCalledWith('[SESSION] Redis error:', { name: 'Error', code: 'ERR' });
+    } finally {
+      mockGetSetting.mockImplementation(originalGetSetting);
+      createClient.mockImplementation(originalCreateClient);
+      error.mockRestore();
+    }
   });
 });
 
