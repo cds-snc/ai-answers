@@ -235,7 +235,7 @@ Three things in this flow set AI Answers apart from a general-purpose chatbot.
 - **Simple interface**: "Was this helpful?" with "Yes" and "No" buttons for all public users
 - **Detailed follow-up**: Single question asking why they clicked "Yes" or "No" with specific reason options
 - **Positive reasons**: No call needed, no visit needed, saved time, other
-- **Negative reasons**: Irrelevant, confusing, not detailed enough, link didn't work, not what they wanted, other
+- **Negative reasons**: Irrelevant, confusing, not detailed enough, poorly written or translated, link didn't work, not what they wanted, other
 
 ### Using evaluations to improve answers
 

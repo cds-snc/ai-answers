@@ -116,6 +116,9 @@ const NO_OTHER_SCORE = FEEDBACK_OPTIONS.NO.find(o => o.id === 'other').score;
 // "Other" last. notWanted is a NO-direction option but sits in the positive
 // group (positive about AI). `dir` selects the YES/NO option set for the score
 // and the label namespace. Stable across date ranges (NOT sorted by count).
+// There are six negative reasons but five shades in feedbackNegativeScale, so
+// the last one shown wraps round to the first shade. Accepted by design for
+// now; add a sixth shade there if the repeat needs to go.
 const FEEDBACK_REASON_ORDER = [
   { dir: 'yes', id: 'savedTime' },
   { dir: 'yes', id: 'noCall' },
@@ -125,6 +128,7 @@ const FEEDBACK_REASON_ORDER = [
   { dir: 'no', id: 'notDetailed' },
   { dir: 'no', id: 'irrelevant' },
   { dir: 'no', id: 'confusing' },
+  { dir: 'no', id: 'languageQuality' },
   { dir: 'no', id: 'brokenLink' },
   { dir: 'no', id: 'other' },
 ];
