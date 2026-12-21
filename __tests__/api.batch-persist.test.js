@@ -71,7 +71,7 @@ describe('api/batch/batch-persist handler', () => {
     expect(batchModelMock.findOneAndUpdate).toHaveBeenCalledWith(
       { _id: '64fec1000000000000000001' }, // admin: no owner condition
       { $set: { status: 'ready', workflow: 'Default' } },
-      { new: true }
+      { returnDocument: 'after' }
     );
     expect(res.status).toHaveBeenCalledWith(200);
   });
@@ -123,7 +123,7 @@ describe('api/batch/batch-persist handler', () => {
       // Partner: ownership is part of the update's own filter.
       { _id: '64fec1000000000000000001', createdBy: 'test-partner' },
       { $set: { searchProvider: 'canadaca' } },
-      { new: true }
+      { returnDocument: 'after' }
     );
   });
 });

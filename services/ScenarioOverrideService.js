@@ -142,7 +142,7 @@ class ScenarioOverrideServiceClass {
       override = await ScenarioOverride.findOneAndUpdate(
         { userId, departmentKey, updatedAt: expectedDate },
         { $set: payload },
-        { new: true, lean: true }
+        { returnDocument: 'after', lean: true }
       );
       if (!override) {
         throw conflictError();
@@ -157,7 +157,7 @@ class ScenarioOverrideServiceClass {
         override = await ScenarioOverride.findOneAndUpdate(
           { userId, departmentKey, updatedAt: { $exists: false } },
           { $set: payload, $setOnInsert: { userId, departmentKey } },
-          { new: true, upsert: true, lean: true }
+          { returnDocument: 'after', upsert: true, lean: true }
         );
       } catch (error) {
         if (error?.code === 11000) {

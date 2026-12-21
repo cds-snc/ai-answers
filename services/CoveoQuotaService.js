@@ -76,7 +76,7 @@ async function tryConsume(now = new Date()) {
       const doc = await ServiceCallMetricCounter.findOneAndUpdate(
         { ...filter, count: { $lt: limit } },
         { $inc: { count: 1 } },
-        { new: true, lean: true }
+        { returnDocument: 'after', lean: true }
       );
       if (doc) {
         if (doc.count === limit) reportLimitReached(limit);
