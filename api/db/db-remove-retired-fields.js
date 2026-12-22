@@ -2,6 +2,8 @@ import dbConnect from './db-connect.js';
 import { authMiddleware, adminMiddleware, withProtection } from '../../middleware/auth.js';
 import SettingsAuditService from '../../services/SettingsAuditService.js';
 import { User } from '../../models/user.js';
+import { Citation } from '../../models/citation.js';
+import { Logs } from '../../models/logs.js';
 
 // Fields that are no longer in a schema but may still be stored on old
 // documents. A `.lean()` export returns every stored field, so they stay
@@ -13,6 +15,8 @@ export const RETIRED_FIELDS = [
   { model: User, field: 'resetPasswordAttempts' }, // #1980
   { model: User, field: 'resetPasswordLockedUntil' }, // #1980
   { model: User, field: 'twoFASecret' }, // legacy TOTP secret, unused since b3a8e6fe
+  { model: Citation, field: 'confidenceRating' }, // retired answer confidence value
+  { model: Logs, field: 'metadata.answer.confidenceRating' }, // historical graph event answer snapshot
 ];
 
 const keyOf = ({ model, field }) => `${model.collection.collectionName}.${field}`;

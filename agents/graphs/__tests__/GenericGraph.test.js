@@ -25,7 +25,7 @@ describe('GenericGraph Workflow', () => {
                     citationUrl: 'https://example.com',
                     historySignature: 'sig-123'
                 }),
-                verifyCitation: vi.fn().mockResolvedValue({ url: 'https://example.com', confidenceRating: '1' }),
+                verifyCitation: vi.fn().mockResolvedValue({ url: 'https://example.com' }),
                 persistInteraction: vi.fn().mockResolvedValue({ success: true }),
                 buildTranslationContext: vi.fn().mockReturnValue([]),
                 determineOutputLang: vi.fn().mockReturnValue('eng')
