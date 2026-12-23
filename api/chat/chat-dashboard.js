@@ -115,7 +115,8 @@ async function chatDashboardHandler(req, res) {
     const orderDir = (orderDirParam || 'desc').toLowerCase() === 'asc' ? 1 : -1;
     const isDataTablesMode = length !== null; // when length provided, use offset/limit style
 
-    // Build initial match for createdAt and optional lastId for pagination
+    // Build initial match for createdAt. Cursor lastId is rejected below
+    // until that mode has a working cursor field.
     const pipeline = [];
     const initialMatch = {};
     if (dateRange) {
@@ -123,22 +124,15 @@ async function chatDashboardHandler(req, res) {
     }
 
     // TODO: cursor/batch mode (no `length` param - currently unused by any
-    // caller, the UI always sends `length`) filters on Chat._id here, but
-    // the final $project below reassigns the response's _id to the
+    // caller, the UI always sends `length`) filters on Chat._id, but the
+    // final $project below reassigns the response's _id to the
     // interaction's own _id, so the lastId this mode returns no longer
-    // matches what this filter expects on the next call. Dormant today
-    // since nothing exercises this path, but a live landmine for any
-    // future caller of the non-DataTables mode. Needs its own cursor field
-    // (e.g. filter on the underlying Chat _id explicitly, separate from the
-    // response row's _id) before anything relies on it again.
-    let lastId = null;
+    // matches what this filter expects on the next call. Applying lastId
+    // therefore repeats the same page forever. Reject lastId until this
+    // mode has its own cursor field (e.g. filter on the underlying Chat
+    // _id explicitly, separate from the response row's _id).
     if (!isDataTablesMode && lastIdParam) {
-      try {
-        lastId = new mongoose.Types.ObjectId(lastIdParam);
-        initialMatch._id = { $lt: lastId };
-      } catch (err) {
-        return res.status(400).json({ error: 'Invalid lastId' });
-      }
+      return res.status(400).json({ error: 'lastId pagination is not supported' });
     }
 
     // AccountPage.js's "Questions assigned to you" table reuses this same
