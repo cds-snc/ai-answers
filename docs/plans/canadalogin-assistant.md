@@ -65,10 +65,14 @@ answers.
 | Question | Decision |
 |---|---|
 | Identifying the portal | **Not from the referring URL.** Every portal sends users to the same sign-up flow, `auth.login-connexion.canada.ca/flows/?reference=gcs_flows_signup` (checked for ATIP and FCAC). That page names no service. Even if it did, the query string never reaches us: a cross-site referrer is only the origin by default, and the AIA-006 fix drops every query string. |
-| Granting the profile | `mode=canadalogin` **and** a referring host of `login.canada.ca` or `auth.login-connexion.canada.ca`, checked on the host parsed by `classifyReferringUrl`. Otherwise the chat is `default`. |
+| Granting the profile | `mode=canadalogin` **and** a referring host of `login.canada.ca`, `connexion.canada.ca` (the French help pages) or `auth.login-connexion.canada.ca`, checked on the host parsed by `classifyReferringUrl`. Otherwise the chat is `default`. |
 | Per-portal registry | **Dropped for v1.** The help pages are the same for every portal. If the assistant needs the portal, it asks the user. Add a registry (e.g. an explicit `&portal=` on the launch link) only when a portal needs different steps. |
 | Profile scenario | **Each profile can name a scenario file**, loaded the way a department partner's scenario is. The guidance, help-page URLs, step → problems-page map and escalation all go there. This is prompt work. |
-| Security lists | **Stay in `config/service-profiles.js`, not the scenario.** The hosts that grant a profile and `allowedLinkDomains` are enforced by code. A prompt can only ask the model to keep to them. |
+| Security lists | **Stay in `config/service-profiles.js`, not the scenario.** The hosts that grant a profile are enforced by code. A prompt can only ask the model to keep to a list. |
+| Scenario loading | **In the prompt PR**, with the scenario file: loading it changes `agents/prompts/systemPrompt.js`. So does the `<assistant-mode>` tag, since nothing reads it until the scenario exists. |
+| Link domains | **No `allowedLinkDomains` in v1.** Citations already must be on a GC host (`isGovernmentUrl`, AIA-007), which blocks look-alikes and includes every CanadaLogin host. Without a registry we don't know each portal's own domain to allow. |
+| Later turns | **The profile is checked again on every turn**, not looked up from the `Chat`. Every request sends `mode` and the referring URL anyway. A client that switches mid-chat gets nothing a new chat wouldn't. `Chat.serviceProfileId` records the profile the chat started with, for dashboards. |
+| Similar questions | **On** (changed 2026-12-23; was off). The profile names `GenericWithQAGraph`, so chats are eval-informed: expert-rated past answers are shown as examples, never reused as the answer. Examples must come from the same service profile (§2a, **not built yet**). It runs for admins too. No graph node checks the profile id. |
 
 ## What exists today (relevant code)
 
@@ -103,17 +107,18 @@ browser's `document.referrer`, which for a cross-site click is only the origin (
 
 **The server decides whether a chat is in assistant mode, not the client.** It turns
 assistant mode on only when `mode=canadalogin` is present **and** the referring host is
-one of the profile's entry hosts (`login.canada.ca`, `auth.login-connexion.canada.ca`).
+one of the profile's entry hosts (`login.canada.ca`, `connexion.canada.ca`,
+`auth.login-connexion.canada.ca`).
 Without that check, anyone could add `?mode=canadalogin` to get a 10-turn chat for any
 topic. If the referring URL is missing or from another host, the chat falls back to normal
 mode. Match on the host from `classifyReferringUrl` (exact match), never on the raw string.
 
 The check limits casual misuse, not a determined client: the client sends the referring
 URL, so it can claim any host. What still holds is the turn cap, the server-only scenario
-and the link-domain restriction. A forged CanadaLogin chat gets 10 turns of CanadaLogin
+and the GC-host check on citations. A forged CanadaLogin chat gets 10 turns of CanadaLogin
 guidance, nothing else.
 
-Store `mode` (the profile id) on the `Chat` document (`models/chat.js`) so dashboards and
+Store the profile id as `serviceProfileId` on the `Chat` document (`models/chat.js`) so dashboards and
 evals can filter assistant chats apart from regular ones.
 
 **Participating portals (December 2026)**, for the scenario and for choosing pilot portals.
@@ -145,11 +150,11 @@ A profile is a plain server-side config object, e.g. `config/service-profiles.js
 |---|---|---|
 | `id` | `default` | `canadalogin` |
 | `maxTurns` | 3 | 10 |
-| `scenario` | none (context agent picks the department) | `canadalogin-assistant` (a scenario file, like a department partner's) |
-| `similarQuestions` | on | off |
-| `allowedLinkDomains` | none (current behaviour) | `login.canada.ca`, `auth.login-connexion.canada.ca`, `canada.ca` |
-| `entryHosts` | none | `login.canada.ca`, `auth.login-connexion.canada.ca` (§1) |
-| `introKey` / `limitReachedKey` | current locale keys | assistant-mode locale keys |
+| `workflow` | none (the `workflow.default` setting or an admin's choice) | `GenericWithQAGraph`: expert-rated examples, no reused answers |
+| `enabledSetting` | none | `serviceProfiles.canadalogin.enabled` (off by default) |
+| `entryHosts` | none | `login.canada.ca`, `connexion.canada.ca`, `auth.login-connexion.canada.ca` (§1) |
+| `scenario` (prompt PR) | none (context agent picks the department) | `canadalogin-assistant` (a scenario file, like a department partner's) |
+| `introKey` / `limitReachedKey` (UI PR) | current locale keys | assistant-mode locale keys |
 
 Rules:
 - **The server picks the profile.** `mode=<id>` from the URL only *asks* for a profile.
@@ -158,35 +163,38 @@ Rules:
   profile.)
 - **The scenario file holds the guidance; the config holds the security lists.** Help-page
   URLs, how to guide, escalation and sticking points go in the profile's scenario file.
-  `entryHosts` and `allowedLinkDomains` stay in config, because code enforces them.
+  `entryHosts` stays in config, because code enforces it.
 - **`default` reproduces today's behaviour exactly.** Phase 1 must not change a regular
   chat. Test that with the profile resolved, the regular-mode prompt, tags and turn cap
   are unchanged.
-- **The profile is resolved once, on the chat's first turn, and stored by id on the
-  `Chat`.** There is no separate chat-init request: the `Chat` document is first saved by
-  `persistNode` after turn 1. Later turns look the profile up by id, so a client can't
-  switch profiles mid-chat.
+- **The profile is resolved on every turn** (`resolveServiceProfileId` in
+  `chat-graph-run.js`), and the one a chat started with is stored on `Chat.serviceProfileId`
+  when the chat is first saved. A reopened chat (`?chat=`) gets its cap from the stored id.
+  (Changed 2026-12-17 from "resolve once and look it up": the lookup would cost a database
+  read per turn and protect nothing a new chat doesn't already give.) Known edge: if the
+  setting is turned off, or an admin changes the referring URL in Options, while a
+  `canadalogin` chat has 3+ answers, its next question gets `default`, and the 409 shows
+  as a generic error. Accepted: both are admin actions. A reopened `?chat=` can't continue
+  at all (its saved history has no signature, so the session check returns 403 first).
 - **Fail fast:** an unknown profile id in stored data is an error, not a silent fallback
   to `default`. (AGENTS.md rule 12.)
 - Keep it a plain object. No inheritance, no per-department overrides, and no admin UI
   to edit profiles until a second service needs one.
 
-### 2. Pipeline: same graph, mode-aware nodes (no new graph for v1)
+### 2. Pipeline: existing graphs, no new workflow
 
-Recommendation: **don't add a new LangGraph workflow.** The safety-critical steps
-(PI and manipulation blocking, translate, verify, persist) are exactly what this mode needs.
-Forking a graph means two copies of that code to keep in sync. Instead, the existing nodes
-read the **service profile** (§1a) from the graph input:
+**Don't add a new LangGraph workflow.** The safety-critical steps (PI and manipulation
+blocking, translate, verify, persist) are exactly what this mode needs. The profile picks
+an existing graph and the nodes read its fields:
 
-| Node | Reads | Effect in the `canadalogin` profile |
+| Step | Reads | Effect in the `canadalogin` profile |
 |---|---|---|
-| `contextNode` | `scenario` | No department guessing: the profile's scenario is used instead of a department scenario. Search still runs, scoped to CanadaLogin's help pages. |
-| `similarQuestions` | `similarQuestions` | **Off for v1.** Past expert-rated answers come from 3-turn Q&A and would push the model toward one-shot answers. Turn it back on once there are expert-rated assistant chats. |
-| `answerNode` | `scenario`, `maxTurns` | Loads the CanadaLogin assistant scenario and receives the new tags (below). Uses the profile's turn cap for `<final-turn>`. |
-| `verifyNode` | `allowedLinkDomains` | Restricts citation and link URLs to the portal's allowed domains plus `login.canada.ca` and `canada.ca`. |
+| Workflow choice (`chat-graph-run.js`) | `workflow` | Runs `GenericWithQAGraph`: expert-rated examples (similar questions), no reused answers. Examples must come from `canadalogin` chats only (§2a, not built yet). |
+| `answerNode` | `maxTurns` | Uses the profile's turn cap for `<final-turn>`. The prompt PR adds the scenario and the tag below. |
+| `verifyNode` | nothing new | The existing GC-host check on citations applies. |
 
-**New prompt tags**, built in `api/util/prompt-tags.js` and covered by tests asserting
-they appear in the outgoing message (see AGENTS.md, "Never drop a prompt tag"):
+**New prompt tag (prompt PR)**, built in `api/util/prompt-tags.js` and covered by tests
+asserting it appears in the outgoing message (see AGENTS.md, "Never drop a prompt tag"):
 
 - `<assistant-mode>canadalogin</assistant-mode>`, built from the server-side profile id,
   never a request field
@@ -215,6 +223,44 @@ an older signature.
 
 Also measure token growth over 10 turns. `conversationHistory` is sent in full,
 so the context and answer costs on turn 10 may need history trimming.
+
+### 2a. Similar questions stay within a service profile (to build)
+
+Decided 2026-12-23 (Lisa). **An expert-rated example may only inform answers in the
+service profile it came from.** An expert rates a question and answer from a `canadalogin`
+step-by-step chat. When someone asks a similar question in a `canadalogin` chat, that
+example can be used. Examples from regular chats never are. The rule works both ways:
+regular chats never see `canadalogin` examples, whose one-step-at-a-time answers would be
+wrong there. It applies to every profile we add.
+
+Until experts have rated some `canadalogin` chats, the mode simply gets no examples.
+
+**Today there is no such filter.** Retrieval filters on department, rating, recency and
+language, so a `canadalogin` chat would get examples from regular chats, and the reverse.
+Build this **before the setting is turned on for the public**.
+
+Work, following how `department` is already handled:
+
+- **Store it:** copy `Chat.serviceProfileId` onto the embedding with the other feedback
+  metadata (`EmbeddingMetadataService.js`, `models/embedding.js`, and
+  `addExpertFeedbackEmbedding` in both vector services). The AI-eval guard is unchanged.
+- **Filter on it:** both vector services (`DocDBVectorService`, `IMVectorService`), before
+  the top matches are picked, so other profiles' matches can't crowd out eligible ones.
+- **Pass it:** the `similarQuestions` nodes send `state.serviceProfileId` through
+  `QuestionAnswerService`. A missing profile is an error, not "no filter".
+- **Reused answers too:** the instant-answer path (`SimilarAnswerService`) needs the same
+  filter, or a graph that reuses answers could serve a `canadalogin` step in a regular chat.
+- **Existing data:** embeddings with no profile are all from regular chats. Backfill them
+  as `default` before the filter goes live, or regular chats lose their examples. Check
+  that DocumentDB supports the filter and has the index it needs.
+- **Tests:** no example crosses profiles in either direction, in both vector services.
+
+**No department filter for `canadalogin`, at least for now** (decided 2026-12-23, Lisa).
+Its examples are filtered by profile only, and a question with no matched department still
+gets them. The same sign-up question could match different departments depending on the
+portal, which would split or empty a small pool. Regular chats keep the same-department
+rule. Make this a field on the profile, so the `similarQuestions` node doesn't check the
+profile id. This is a risk to come back to: see "Examples from another portal" in Risks.
 
 ### 3. Prompt and scenario content (prompt-maintainer work)
 
@@ -323,8 +369,66 @@ text message / phone call verification". The pasted text doesn't include
 their URLs. Collect them from the live pages in Phase 0. The scenario maps step → problems page so the
 assistant downloads the right one when the user reports a problem.
 
-**Migration journeys need their own pages.** This page covers creating an account only.
-Ask for the SIC and GCKey/SIP migration help pages in Phase 0.
+**Migration has its own page** (see §3b). The page above covers creating an account only.
+
+### 3b. What the first test chat showed (2026-12-24)
+
+Lisa tested the plumbing on the preview, before any scenario exists, as someone whose old
+FCAC sign-in method was gone (chat `189676a0-6c47-405e-a278-f0929e5c0632`). The 10-question
+cap worked. The answers were wrong or incomplete in ways **the scenario has to cover**. We
+are not changing `scenarios-all.js` for this now.
+
+**Work from the published help pages only.** Part of the goal is to learn whether
+CanadaLogin's online content is complete enough. When the pages don't answer something,
+record it below as a content gap. Don't fill it from other sources, and don't let the
+assistant guess.
+
+Source for moving to CanadaLogin:
+`login.canada.ca/en/users/get-started/updating-signin-method/`
+(FR: `connexion.canada.ca/fr/utilisateurs/se-lancer-connexioncanada/mise-a-jour-methode-connexion/`).
+
+Services using CanadaLogin, with a link to each portal:
+`login.canada.ca/en/users/what-is-canadalogin/participating-services/` (9 services on
+2026-12-24, including FCAC Secure Portal and VAC Healthshare).
+
+What the scenario has to get right:
+
+- **Ask which account first**, unless the launch link says. The referring URL can't tell
+  us it's FCAC. Check the answer against the participating services page: a service not on
+  it may still use GCKey or Interac.
+- **Ask whether they already have an account on that service.** If so, this is a move, not
+  a new registration.
+- **Moving keeps the existing account only if the old method is connected.** After creating
+  a CanadaLogin, the user signs in with the GCKey or Interac sign-in partner they last used
+  for that service. The test answers said only to create a new login, which could leave the
+  user without their account.
+- **Warn before they choose the old method.** With the wrong one, they have to create
+  another CanadaLogin with a different email address and connect again.
+- **An old method may have expired**: Interac after a year without signing in, GCKey after
+  two. Then they need a new account on the service, or that service's own recovery process.
+- **Each service is updated separately**, with the same CanadaLogin.
+- **What they need**: an email address, a password, and a phone or passkey device. There
+  is no username (a test answer said there was).
+- **Explain why there are two**: CanadaLogin is how you sign in; the FCAC account is the
+  service's own. The user asked this directly.
+- **Cite the page that covers the step.** Three of the four answers cited the general
+  sign-in page.
+- **Overrides the shared rule** in `scenarios-all.js` that most accounts "must register
+  again to change method". That is wrong for a service moving to CanadaLogin, so the
+  scenario must say so.
+- **Name**: "CanadaLogin", one word. The answers wrote "Canada Login".
+
+Content gaps found so far in the help pages:
+
+- They don't say whether information in the existing account has to be entered again. The
+  user asked this directly.
+- They list FCAC Secure Portal as using CanadaLogin, but don't say whether each service
+  follows the general steps or has its own.
+- They don't say what to do if the sign-in page shows only CanadaLogin and the user is
+  looking for their old method. The page explains the order only from the update steps.
+
+Use this conversation as a multi-turn eval case: same four questions, checked against the
+points above.
 
 ### 4. UI (minimal)
 
@@ -357,12 +461,12 @@ Ask for the SIC and GCKey/SIP migration help pages in Phase 0.
 A new mode with its own behaviour counts as a pipeline change:
 
 - `docs/architecture/pipeline-architecture.md`: mode flag, node changes, similarQuestions
-  off in this mode
+  on in this mode
 - `SYSTEM_CARD.md` + `SYSTEM_CARD_FR.md`: plain-language description, the
   never-share-codes guarantee, and the domain-restricted links (a safety claim, so both
   languages must match)
-- `docs/architecture/using-evals-for-answers.md`: eval-informed answering is off in
-  assistant mode
+- `docs/architecture/using-evals-for-answers.md`: eval-informed answering is on in
+  assistant mode, with examples only from the same service profile
 
 ## Progress
 
@@ -378,33 +482,57 @@ As of 2026-12-17.
 | Portal identification | Settled 2026-12-17: not possible from the referring URL; per-portal registry dropped for v1 (see decisions). |
 
 **Next:**
-1. PR (c): the client reads the cap from the server (on branch `service-profiles-3`).
+1. PR (c): the client reads the cap from the server (branch `service-profiles-3`).
    Must ship before any profile has a cap other than 3. The server sends `maxTurns` with
-   each result, and the limit copy uses it instead of a literal "3". The 2026-11-26
-   concern about the client counting turns differently from the server turned out to
-   affect only the read-only review page, which never shows the limit: a live chat
-   counts only answered turns, like the server.
-2. PR (b + d): the `canadalogin` profile with `entryHosts`, `allowedLinkDomains` and
-   `scenario`, the host check in `chat-graph-run.js`, `Chat.mode`, the
-   `<assistant-mode>` tag, and the nodes reading profile fields. Behind
-   `canadaLoginAssistant.enabled`, off.
-3. Prompt PR (maintainers): the `canadalogin-assistant` scenario file.
+   each result and with a reopened chat (`db-chat`), and the limit copy uses it instead
+   of a literal "3". The 2026-11-26 concern about the client counting turns differently
+   from the server turned out to affect only the read-only review page, which never shows
+   the limit: a live chat counts only answered turns, like the server.
+2. PR (b), stacked on (c) (branch `canadalogin-profile`): the `canadalogin` profile
+   (`maxTurns` 10, `workflow` `GenericWithQAGraph`, `entryHosts`), `resolveServiceProfileId`
+   on every turn in `chat-graph-run.js`, the client sending `?mode=` as
+   `requestedServiceProfile`, `Chat.serviceProfileId`, and the
+   `serviceProfiles.canadalogin.enabled` setting (off), in a "Service profiles" group on the
+   Settings page. Each new profile adds its own on/off setting there.
+3. Prompt PR (maintainers): the `canadalogin-assistant` scenario file, loading it in
+   `systemPrompt.js`, the profile's `scenario` field and the `<assistant-mode>` tag.
+4. UI PR: the assistant intro (§4) and a limit message that points to the call centre.
+   The client needs to know its profile for these; the result can carry
+   `serviceProfileId` next to `maxTurns`.
+5. Similar questions PR (§2a): examples only from the same service profile. Must ship
+   before the setting is turned on anywhere public.
+6. Fixes PR (from the 2026-12-23 code review of PR (b)). Must ship before the setting is
+   turned on anywhere public:
+   - **Switching language loses the assistant.** The English/French toggle is a full page
+     load. It keeps `?mode=`, but the referrer becomes our own site, so the entry-host
+     check fails and the chat silently gets `default` (3 questions). The EN and FR hosts
+     can't share browser storage, so the toggle link has to carry the CanadaLogin origin.
+     The server still checks it against `entryHosts`. It can be faked, but so can the
+     referring URL today.
+   - **Screen readers hear the wrong limit.** `homepage.chat.buttons.reloadAriaLabel`
+     says 3 questions in both languages. Use `{count}`, filled in from `maxTurns` in
+     `ChatInterface.js` like the heading beside it.
+   - **Longer chats are missing from "3+ questions".** With only a date range set,
+     `api/metrics/metrics-sessions.js` counts chats with exactly 3 questions (`$eq`). Use
+     `$gte: 3`, as the filtered path does, and test with a chat of more than 3 questions.
+7. Before turning the setting on anywhere public: system card (EN/FR) and
+   `using-evals-for-answers.md` describe the mode.
 
 ## Phases
 
 | Phase | Work | Depends on |
 |---|---|---|
 | 0. Discovery | ~~Get our servers access to `login.canada.ca`~~ (done 2026-11-26). With the CanadaLogin team: the help-page URL for each journey; per-portal differences; common sticking points from call-centre data; which pages get the link. Lisa builds demo pages on the right domains for testing. | — |
-| 1. Plumbing (behind a `canadaLoginAssistant.enabled` setting, off) | Service profiles (`default` + `canadalogin`), server-validated profile selection (entry hosts), `Chat.mode`, per-profile turn cap (client + server + locale), new prompt tags + tests, nodes reading profile fields (similarQuestions, link-domain restriction in verify) | — |
+| 1. Plumbing (behind a `serviceProfiles.canadalogin.enabled` setting, off) | Service profiles (`default` + `canadalogin`), server-validated profile selection (entry hosts), `Chat.serviceProfileId`, per-profile turn cap (client + server + locale), profile's workflow (eval-informed) | — |
 | 2. Prompt | Assistant scenario, fix to the `scenarios-all.js` sign-in rule, multi-turn eval batch | Phase 0 content; multi-turn dataset support |
-| 3. Pilot | Turn on for 1–2 of the 8 SIC portals (choose by volume and partner readiness); partner expert evals; dashboard filter | Phases 1–2 |
+| 3. Pilot | Similar questions limited to the same service profile (§2a), then turn on for 1–2 of the 8 SIC portals (choose by volume and partner readiness); partner expert evals; dashboard filter | Phases 1–2 |
 | 4. Expand | Remaining SIC portals; GCKey/SIP migration as more portals onboard; consider recovery and lost-authenticator journeys | Pilot results |
 
 **PR breakdown for review:** Phase 1 splits into (a) service profiles with only `default`,
 wired through chat init and the graph input, with no behaviour change (provable by the
 "default is unchanged" test; merged); (b) the `canadalogin` profile, its host check and
-`Chat.mode`; (c) turn cap from the profile; (d) prompt tags and nodes reading profile
-fields. Without a portal registry, (b) and (d) are small enough to ship as one PR. Phase 2 prompt work is its
+`Chat.serviceProfileId`; (c) turn cap from the profile. (d), the prompt tag, moved to the
+prompt PR, and no node reads profile fields beyond `maxTurns`. Phase 2 prompt work is its
 own PR(s), reviewed by a maintainer.
 
 ## Risks
@@ -419,6 +547,13 @@ own PR(s), reviewed by a maintainer.
 - **The assistant can't see the screen.** Being proactive depends on what the user reports.
   The scenario must make the assistant ask what the user sees, not assume they're on the
   step it expects.
+- **Examples from another portal.** `canadalogin` examples aren't filtered by department
+  (§2a), so a rated answer about one account can inform an answer about another. That is
+  fine while the steps are the same everywhere, but each account may have implemented
+  CanadaLogin really differently. An example could then teach the wrong steps for the
+  user's account. Come back to this before the pilot goes past its first portals, or
+  sooner if experts see steps from the wrong account. The fix would be to filter by portal
+  or department as well, which needs a reliable way to know the portal (open question 4).
 - **Cost.** 10-turn chats with full history cost several times as much as a 3-turn chat.
   The cap and the server-validated mode limit this; measure it in the pilot.
 
@@ -431,3 +566,18 @@ own PR(s), reviewed by a maintainer.
 3. ~~When can our servers read `login.canada.ca`?~~ Fixed by the CanadaLogin team (see §3).
 4. Does any portal need steps that differ from the shared help pages? If so, that's when
    to add a per-portal registry and an explicit `&portal=` on the launch link.
+   **The sign-in page knows the portal** (checked 2026-12-23 for FCAC and VAC healthshare).
+   Its URL has a `client_id` that differs between the two portals, while `themeId` and
+   `identity_source_ids` are the same. The sign-up flow's URL has no such ID. We can't read
+   `client_id` ourselves: the referrer is only the origin, and we drop query strings (these
+   also carry per-session values, so never store or paste the full URL). CanadaLogin could
+   use it to put a plain name on the launch link, e.g. `&portal=fcac`, which we'd check
+   against a fixed list. Not known yet:
+   - Can the launch link carry a portal name based on `client_id`?
+   - Is `client_id` stable for each portal, and the same when someone starts from the
+     portal's French site? (Switching language on the sign-in page keeps it.)
+   - Can the launch link follow the language shown on the page? The sign-in page's language
+     toggle doesn't change the URL: it still says `lang=en` when the page is in French
+     (checked 2026-12-23, FCAC and VAC healthshare). A link built from the URL's `lang`
+     would send French readers to the English assistant.
+   - Can the sign-up flow and help pages pass the portal too, or only the sign-in page?

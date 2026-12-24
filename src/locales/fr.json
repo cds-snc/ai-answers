@@ -1420,6 +1420,12 @@
     "indigenousLanguageBlocking": {
       "label": "Blocage des langues autochtones du Canada"
     },
+    "serviceProfiles": {
+      "title": "Profils de service",
+      "canadalogin": {
+        "label": "Assistant ConnexionCanada"
+      }
+    },
     "downloadWebPageCache": {
       "title": "Cache des pages Web téléchargées",
       "enabledLabel": "Mettre en cache les pages Web téléchargées",

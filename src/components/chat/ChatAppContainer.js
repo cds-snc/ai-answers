@@ -64,7 +64,7 @@ const ChatAppContainer = ({ lang = 'en', chatId, readOnly = false, initialMessag
     return typeof result === 'object' && result !== null ? result.text : result;
   }, [adminT]);
 
-  const { url: pageUrl, department: urlDepartment } = usePageContext();
+  const { url: pageUrl, department: urlDepartment, mode: requestedServiceProfile } = usePageContext();
   const [messages, setMessages] = useState([]);
   const [inputText, setInputText] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -617,7 +617,9 @@ const ChatAppContainer = ({ lang = 'en', chatId, readOnly = false, initialMessag
           workflow,
           updateStatusWithTimer,  // Pass our new status handler
           selectedSearch,  // Add this parameter
-          overrideUserId
+          overrideUserId,
+          null, // batchId
+          requestedServiceProfile
         );
 
         // Capture server-generated chatId (if this was the first request)

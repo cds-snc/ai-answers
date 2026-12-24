@@ -11,6 +11,9 @@ const ChatSchema = new mongoose.Schema({
     searchProvider: { type: String, required: false, default: '' },
     pageLanguage: { type: String, required: false, default: '' },
     appVersion: { type: String, required: false, default: '' },
+    // The service profile the chat started with (config/service-profiles.js).
+    // Chats saved before profiles existed read as 'default'.
+    serviceProfileId: { type: String, required: false, default: 'default' },
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: false },
 }, {
     timestamps: true,
