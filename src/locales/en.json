@@ -1241,7 +1241,13 @@
     "errorOccurred": "An error occurred creating your account.",
     "submitting": "Creating account...",
     "pendingReceived": "We've received your account request.",
-    "pendingActivation": "An administrator will contact you once your account is activated and you can sign in."
+    "pendingActivation": "An administrator will contact you once your account is activated and you can sign in.",
+    "complete": {
+      "title": "Finish creating your account",
+      "invalid": "This link is incomplete. Copy the full link from your email, or start again to get a new link.",
+      "invalidLink": "This link no longer works. It may have expired or been used already. If you already created your account, sign in. If not, start again to get a new link.",
+      "startAgain": "Start again"
+    }
   },
   "account": {
     "title": "Manage your account",
@@ -1510,7 +1516,9 @@
       "templateLabel": "GC Notify template ID for 2FA emails"
     },
     "notify": {
-      "resetTemplateLabel": "Reset link template ID"
+      "resetTemplateLabel": "Reset link template ID",
+      "signupTemplateLabel": "Sign-up link template ID",
+      "signupExistsTemplateLabel": "Existing account notice template ID"
     },
     "session": {
       "title": "Session settings",

@@ -1159,7 +1159,13 @@
     "errorOccurred": "Une erreur est survenue lors de l'inscription.",
     "submitting": "Création du compte...",
     "pendingReceived": "Nous avons reçu votre demande de compte.",
-    "pendingActivation": "Un administrateur communiquera avec vous une fois votre compte activé et vous pourrez vous connecter."
+    "pendingActivation": "Un administrateur communiquera avec vous une fois votre compte activé et vous pourrez vous connecter.",
+    "complete": {
+      "title": "Terminer la création de votre compte",
+      "invalid": "Ce lien est incomplet. Copiez le lien complet de votre courriel ou recommencez pour obtenir un nouveau lien.",
+      "invalidLink": "Ce lien ne fonctionne plus. Il a peut-être expiré ou déjà été utilisé. Si vous avez déjà créé votre compte, connectez-vous. Sinon, recommencez pour obtenir un nouveau lien.",
+      "startAgain": "Recommencer"
+    }
   },
   "login": {
     "title": "Se connecter à l'administration de Réponses IA",
@@ -1510,7 +1516,9 @@
       "templateLabel": "ID de modèle GC Notify pour les courriels 2FA"
     },
     "notify": {
-      "resetTemplateLabel": "ID du modèle pour le lien de réinitialisation"
+      "resetTemplateLabel": "ID du modèle pour le lien de réinitialisation",
+      "signupTemplateLabel": "ID du modèle pour le lien d'inscription",
+      "signupExistsTemplateLabel": "ID du modèle pour l'avis de compte existant"
     },
     "session": {
       "title": "Paramètres de session",

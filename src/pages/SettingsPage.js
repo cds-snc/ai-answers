@@ -105,6 +105,8 @@ const SETTINGS_LOAD_DEFAULTS = {
   'twoFA.enabled': 'false',
   'twoFA.templateId': '',
   'notify.resetTemplateId': '',
+  'notify.signupTemplateId': '',
+  'notify.signupExistsTemplateId': '',
   'session.defaultTTLMinutes': '60',
   'session.rateLimitCapacity': '60',
   'session.rateLimitRefillPerSec': '60',
@@ -145,7 +147,7 @@ const SECTION_KEYS = {
     'systemHealth.alertTemplateId', 'systemHealth.failureThreshold', 'systemHealth.failureWindowMinutes',
     'systemHealth.intervalMinutes', 'systemHealth.fastIntervalSeconds', 'systemHealth.alertRecipients',
   ],
-  twoFA: ['twoFA.enabled', 'twoFA.templateId', 'notify.resetTemplateId'],
+  twoFA: ['twoFA.enabled', 'twoFA.templateId', 'notify.resetTemplateId', 'notify.signupTemplateId', 'notify.signupExistsTemplateId'],
   session: [
     'session.managementEnabled', 'session.type', 'metrics.type',
     'session.defaultTTLMinutes', 'session.authenticatedTTLMinutes', 'session.maxActiveSessions',
@@ -216,6 +218,8 @@ const FIELD_META = {
   'twoFA.enabled': { fieldId: 'twofa-enabled', labelKey: 'settings.twoFA.enabledLabel' },
   'twoFA.templateId': { fieldId: 'twofa-template', labelKey: 'settings.twoFA.templateLabel' },
   'notify.resetTemplateId': { fieldId: 'reset-template', labelKey: 'settings.notify.resetTemplateLabel' },
+  'notify.signupTemplateId': { fieldId: 'signup-template', labelKey: 'settings.notify.signupTemplateLabel' },
+  'notify.signupExistsTemplateId': { fieldId: 'signup-exists-template', labelKey: 'settings.notify.signupExistsTemplateLabel' },
   'session.managementEnabled': { fieldId: 'session-management-enabled', labelKey: 'settings.session.managementEnabled' },
   'session.type': { fieldId: 'session-store-type', labelKey: 'settings.session.storeType' },
   'metrics.type': { fieldId: 'metrics-store-type', labelKey: 'settings.metrics.storeType' },
@@ -306,6 +310,10 @@ const SettingsPage = ({ lang = 'en' }) => {
   const [twoFATemplateId, setTwoFATemplateId] = useState('');
   // GC Notify template ID for password reset link emails
   const [resetTemplateId, setResetTemplateId] = useState('');
+  // GC Notify template IDs for sign-up: the link to choose a password, and
+  // the notice sent instead when the address already has an account
+  const [signupTemplateId, setSignupTemplateId] = useState('');
+  const [signupExistsTemplateId, setSignupExistsTemplateId] = useState('');
 
   // Session-related settings
   const [sessionTTL, setSessionTTL] = useState(60); // minutes
@@ -483,6 +491,8 @@ const SettingsPage = ({ lang = 'en' }) => {
       setTwoFAEnabled(String(settings['twoFA.enabled'] ?? 'false'));
       setTwoFATemplateId(settings['twoFA.templateId'] ?? '');
       setResetTemplateId(settings['notify.resetTemplateId'] ?? '');
+      setSignupTemplateId(settings['notify.signupTemplateId'] ?? '');
+      setSignupExistsTemplateId(settings['notify.signupExistsTemplateId'] ?? '');
       setSessionTTL(Number(settings['session.defaultTTLMinutes']));
       setRateLimitCapacity(Number(settings['session.rateLimitCapacity']));
       setRateLimitRefill(Number(settings['session.rateLimitRefillPerSec']));
@@ -1353,6 +1363,38 @@ const SettingsPage = ({ lang = 'en' }) => {
           onChange={(e) => { const v = e.target.value; setResetTemplateId(v); stageChange('notify.resetTemplateId', v); }}
           disabled={sectionSaving.twoFA}
           aria-describedby={fieldErrors['notify.resetTemplateId'] ? 'reset-template-error' : undefined}
+        />
+
+          {fieldErrors['notify.signupTemplateId'] && (
+            <FeedbackInlineError id="signup-template-error" message={fieldErrors['notify.signupTemplateId']} announce={false} />
+          )}
+        <label htmlFor="signup-template" className="filter-label display-block mt-200">
+          {t('settings.notify.signupTemplateLabel')}
+        </label>
+        <input
+          id="signup-template"
+          className="filter-input"
+          type="text"
+          value={signupTemplateId}
+          onChange={(e) => { const v = e.target.value; setSignupTemplateId(v); stageChange('notify.signupTemplateId', v); }}
+          disabled={sectionSaving.twoFA}
+          aria-describedby={fieldErrors['notify.signupTemplateId'] ? 'signup-template-error' : undefined}
+        />
+
+          {fieldErrors['notify.signupExistsTemplateId'] && (
+            <FeedbackInlineError id="signup-exists-template-error" message={fieldErrors['notify.signupExistsTemplateId']} announce={false} />
+          )}
+        <label htmlFor="signup-exists-template" className="filter-label display-block mt-200">
+          {t('settings.notify.signupExistsTemplateLabel')}
+        </label>
+        <input
+          id="signup-exists-template"
+          className="filter-input"
+          type="text"
+          value={signupExistsTemplateId}
+          onChange={(e) => { const v = e.target.value; setSignupExistsTemplateId(v); stageChange('notify.signupExistsTemplateId', v); }}
+          disabled={sectionSaving.twoFA}
+          aria-describedby={fieldErrors['notify.signupExistsTemplateId'] ? 'signup-exists-template-error' : undefined}
         />
 
         <SectionSaveControls

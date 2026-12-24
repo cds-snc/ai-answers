@@ -47,6 +47,7 @@ const PUBLIC_API_ROUTES = {
   'POST /api/auth/auth-login': 'sign-in',
   'POST /api/auth/auth-logout': 'sign-out',
   'POST /api/auth/auth-signup': 'self sign-up; creates an inactive partner (only the very first user becomes an active admin)',
+  'POST /api/auth/auth-signup-complete': 'self sign-up, step 2, from the emailed link; creates an inactive partner (only the very first user becomes an active admin)',
   'POST /api/auth/auth-send-2fa': 'mid-login; acts only on session.pending2FA set by a correct password, takes no email',
   'POST /api/auth/auth-verify-2fa': 'mid-login; acts only on session.pending2FA set by a correct password',
   'POST /api/auth/auth-send-reset': 'forgot-password email',
