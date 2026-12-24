@@ -173,25 +173,23 @@ class AuthService {
     return !!user && user.role === 'admin';
   }
 
-  static async signup(email, password) {
+  // Sign-up, step 1: emails the address. The response is the same whether or
+  // not it already has an account. err.code is 'INVALID_EMAIL' when the
+  // server refuses the address.
+  static async signup(email) {
     const response = await fetch(getApiUrl('auth-signup'), {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
+      headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email }),
     });
-
     if (!response.ok) {
-      throw new Error('Signup failed');
+      const json = await response.json().catch(() => ({}));
+      const err = new Error('Signup failed');
+      err.code = json.code || null;
+      throw err;
     }
-
-    const data = await response.json();
-    // Cookies are set automatically by the server
-    this.currentUser = data.user;
-    this.sessionExpiresAt = data.sessionExpiresAt ? new Date(data.sessionExpiresAt).getTime() : null;
-    return data;
+    return response.json();
   }
 
   // Sign-up, step 2: the code from the emailed link and the chosen password.

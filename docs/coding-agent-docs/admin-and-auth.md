@@ -40,19 +40,39 @@ The role lives in three places that must agree when you add a page or endpoint:
 
 ## Accounts
 
-- **Signup** (`api/auth/auth-signup.js`): the **first user ever created becomes an active
-  admin**. Everyone after is a `partner` with `active: false` and cannot use the system until
-  an admin activates them on the Manage user accounts page (`/en/users`, admin only).
-  When the database has no users, sign-up saves the new user as an active admin with
-  `isFirstAdmin: true`, in one write. That field has a unique sparse index, so if two sign-ups
-  race on an empty database, the second save fails and is retried as an inactive partner. **The
-  index must exist on DocumentDB**; without it, both could become admin. Only that first admin is
-  logged in at sign-up; an inactive account gets no session login. A duplicate-email save (a
-  double submit) answers `User already exists`, not 500.
+- **Signup** is two steps, and no `User` exists until the second.
+  1. `api/auth/auth-signup.js` (RegisterPage, email only) emails the address: a link to
+     choose a password, or, if the address already has an account, a notice with links to sign
+     in or reset the password. The response is the same `202` either way, so the API doesn't
+     reveal who has an account. The request is a `SignupRequest` row (`models/signupRequest.js`)
+     holding the hash of the link's token (24-hour expiry) and when an email was last sent: at
+     most one email per address every 15 minutes. **That limit is the unique index on
+     `SignupRequest.email`, which must exist on DocumentDB**; without it, every request inserts
+     a new row and sends another email, with no error. A failed send stores no new token, so the
+     earlier link keeps working. Template IDs are the settings
+     `notify.signupTemplateId` and `notify.signupExistsTemplateId` (env fallbacks
+     `GC_NOTIFY_SIGNUP_TEMPLATE_ID`, `GC_NOTIFY_SIGNUP_EXISTS_TEMPLATE_ID`); with either
+     missing, sign-up answers 500 and sends nothing. **So a brand-new deployment with no users
+     needs a working GC Notify key and both env vars before anyone, even the first admin, can
+     sign up**: the Settings page that holds the template IDs is admin-only. Local dev is not
+     affected: `npm run dev:quick` seeds an admin.
+  2. `api/auth/auth-signup-complete.js` (RegisterCompletePage, from the link) takes the token
+     and a password and creates the account for the address in the request. Choosing the
+     password here, not at step 1, means nobody can sign up with someone else's address and
+     their own password (account pre-hijacking).
+  The **first user ever created becomes an active admin**. Everyone after is a `partner` with
+  `active: false` and cannot use the system until an admin activates them on the Manage user
+  accounts page (`/en/users`, admin only). When the database has no users, step 2 saves the new
+  user as an active admin with `isFirstAdmin: true`, in one write. That field has a unique sparse
+  index, so if two sign-ups race on an empty database, the second save fails and is retried as
+  an inactive partner. **The index must exist on DocumentDB**; without it, both could become
+  admin. Only that first admin is logged in at sign-up; an inactive account gets no session
+  login. A second submit of the same link collides on the email index and gets the
+  invalid-link answer.
 - **Password and email rules** are checked on the server, not only on the page. The password
   rule (`src/utils/auth/passwordRule.js`: at least 8 characters, no composition rules, no
   maximum) is shared by the sign-up and reset pages and both handlers. Sign-up also refuses an
-  email that fails the shared `isValidEmail` (`src/utils/auth/validateEmail.js`, which includes
+  email (`code: 'INVALID_EMAIL'`, shown as a field error) that fails the shared `isValidEmail` (`src/utils/auth/validateEmail.js`, which includes
   the 254-character limit).
 - **Inactive accounts** are blocked at login (`config/passport.js` local strategy) and on every
   request (`deserializeUser` returns no user if `active` is false), so deactivating an admin
@@ -130,9 +150,10 @@ in production" in the plan):
   lockout still share one message. For the cause of a failed send, check `detail` in the
   `auth-login` response in the browser's Network tab.
 
-Remaining gap: sign-up does no email verification or domain check, and still answers
-`User already exists` to a direct API call. Plan:
-[docs/plans/auth-hardening.md](../plans/auth-hardening.md) (Phase 2, PRs B and C). The legacy `twoFASecret` field is out of the user schema;
+Remaining gaps: sign-up does no domain check and has no honeypot. Plan:
+[docs/plans/auth-hardening.md](../plans/auth-hardening.md) (Phase 2, PR C). Sign-up requests
+that are never finished stay in the database until the planned clean-up job ships (plan
+Phase 2, "Sign-up request clean-up job"). The legacy `twoFASecret` field is out of the user schema;
 the Database page's "Remove retired fields" button clears it from existing accounts
 (`api/db/db-remove-retired-fields.js`).
 

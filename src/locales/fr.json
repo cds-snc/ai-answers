@@ -1160,6 +1160,10 @@
     "submitting": "Création du compte...",
     "pendingReceived": "Nous avons reçu votre demande de compte.",
     "pendingActivation": "Un administrateur communiquera avec vous une fois votre compte activé et vous pourrez vous connecter.",
+    "intro": "Entrez votre adresse courriel. Nous vous enverrons un lien pour choisir votre mot de passe.",
+    "sendLink": "Envoyer le lien",
+    "checkEmail": "Consultez vos courriels pour connaître la prochaine étape.",
+    "checkEmailDetail": "Le courriel peut prendre quelques minutes à arriver. S'il n'arrive pas, vérifiez votre dossier de courrier indésirable. Vous pourrez faire une nouvelle demande dans 15 minutes.",
     "complete": {
       "title": "Terminer la création de votre compte",
       "invalid": "Ce lien est incomplet. Copiez le lien complet de votre courriel ou recommencez pour obtenir un nouveau lien.",

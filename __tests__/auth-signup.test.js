@@ -1,198 +1,178 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import signupHandler from '../api/auth/auth-signup.js';
+import signupHandler, { SIGNUP_EMAIL_COOLDOWN_MS, SIGNUP_TOKEN_TTL_MS } from '../api/auth/auth-signup.js';
+import { hashResetToken } from '../api/auth/reset-token.js';
 import { User } from '../models/user.js';
+import { SignupRequest } from '../models/signupRequest.js';
+import GCNotifyService from '../services/GCNotifyService.js';
+import { SettingsService } from '../services/SettingsService.js';
 
-// Mock dependencies
 vi.mock('../models/user.js', () => {
     const UserMock = vi.fn();
-    UserMock.findOne = vi.fn();
     UserMock.exists = vi.fn();
     return { User: UserMock };
 });
+
+vi.mock('../models/signupRequest.js', () => ({
+    SignupRequest: {
+        findOneAndUpdate: vi.fn(),
+        updateOne: vi.fn().mockResolvedValue({}),
+    }
+}));
 
 vi.mock('../api/db/db-connect.js', () => ({
     default: vi.fn().mockResolvedValue(true)
 }));
 
-const makeRes = () => ({
-    status: vi.fn().mockReturnThis(),
-    json: vi.fn()
-});
+vi.mock('../services/GCNotifyService.js', () => ({
+    default: { sendEmail: vi.fn().mockResolvedValue({ success: true }) }
+}));
 
+const SETTINGS = {
+    'site.baseUrl': 'https://ai-answers.example',
+    'notify.signupTemplateId': 'verify-template',
+    'notify.signupExistsTemplateId': 'exists-template',
+};
+vi.mock('../services/SettingsService.js', () => ({
+    SettingsService: { get: vi.fn() }
+}));
+
+const makeRes = () => ({ status: vi.fn().mockReturnThis(), json: vi.fn() });
 const makeReq = (body) => ({ body, login: vi.fn((user, cb) => cb(null)) });
-
 const duplicateKeyError = () => Object.assign(new Error('E11000 duplicate key'), { code: 11000 });
 
-// `saveFor(data)` decides what each constructed user's save() does.
-// A `function`, not an arrow: the handler calls `new User(...)`, and
-// Vitest 4 can't construct an arrow-function mock.
-const mockNewUser = (saveFor = () => Promise.resolve(true)) => {
-    User.mockImplementation(function (data) {
-        return { ...data, _id: 'new-id', save: vi.fn(() => saveFor(data)) };
-    });
+const LINK_EN = /^https:\/\/ai-answers\.example\/en\/register-complete\?code=([A-Za-z0-9_-]{43})$/;
+const LINK_FR = /^https:\/\/ai-answers\.example\/fr\/finaliser-inscription\?code=([A-Za-z0-9_-]{43})$/;
+
+const SENT_BODY = {
+    success: true,
+    message: 'If this address can be used, we sent it an email with the next step.'
 };
 
-describe('Auth Signup Handler', () => {
+describe('auth-signup (step 1: email the address)', () => {
     beforeEach(() => {
         vi.clearAllMocks();
-        User.findOne.mockResolvedValue(null);
-        // Not the first user unless a test says so
-        User.exists.mockResolvedValue({ _id: 'older-id' });
-        mockNewUser();
+        SettingsService.get.mockImplementation((key) => SETTINGS[key] ?? null);
+        User.exists.mockResolvedValue(null);
+        SignupRequest.findOneAndUpdate.mockResolvedValue({ _id: 'request-id' });
     });
 
-    it('should normalize email (lowercase) before checking existence', async () => {
+    it('emails a sign-up link to a new address and stores only the hash of its token', async () => {
         const res = makeRes();
-        await signupHandler(makeReq({ email: 'TestUser@Example.Com', password: 'password123' }), res);
+        const before = Date.now();
+        await signupHandler(makeReq({ email: '  New.Person@Example.COM ' }), res);
 
-        // Verify findOne was called with normalized email
-        expect(User.findOne).toHaveBeenCalledWith({
-            email: 'testuser@example.com'
+        const [filter, claim, options] = SignupRequest.findOneAndUpdate.mock.calls[0];
+        expect(filter.email).toBe('new.person@example.com');
+        expect(options).toMatchObject({ upsert: true });
+        expect(claim.$set).not.toHaveProperty('tokenHash');
+
+        const sent = GCNotifyService.sendEmail.mock.calls[0][0];
+        expect(sent).toMatchObject({ email: 'new.person@example.com', templateId: 'verify-template' });
+        const token = sent.personalisation.link_en.match(LINK_EN)[1];
+        expect(sent.personalisation.link_fr.match(LINK_FR)[1]).toBe(token);
+
+        // The token is stored after the send, only while the slot is still ours.
+        const [storeFilter, update] = SignupRequest.updateOne.mock.calls[0];
+        expect(storeFilter).toMatchObject({ _id: 'request-id', lastSentAt: claim.$set.lastSentAt });
+        expect(update.$set.tokenHash).toBe(hashResetToken(token));
+        expect(update.$set.tokenHash).not.toContain(token);
+        expect(update.$set.expiresAt.getTime()).toBeGreaterThanOrEqual(before + SIGNUP_TOKEN_TTL_MS);
+
+        expect(res.status).toHaveBeenCalledWith(202);
+        expect(res.json).toHaveBeenCalledWith(SENT_BODY);
+    });
+
+    it('creates no account and no session', async () => {
+        const req = makeReq({ email: 'new@example.com' });
+        await signupHandler(req, makeRes());
+
+        expect(User).not.toHaveBeenCalled();
+        expect(req.login).not.toHaveBeenCalled();
+    });
+
+    it('sends an existing account a notice, with no link, and gives the same response', async () => {
+        User.exists.mockResolvedValue({ _id: 'existing' });
+        const res = makeRes();
+        await signupHandler(makeReq({ email: 'exists@example.com' }), res);
+
+        const update = SignupRequest.findOneAndUpdate.mock.calls[0][1];
+        expect(update.$set).not.toHaveProperty('tokenHash');
+        expect(update.$unset).toEqual({ tokenHash: '', expiresAt: '' });
+
+        const sent = GCNotifyService.sendEmail.mock.calls[0][0];
+        expect(sent.templateId).toBe('exists-template');
+        expect(sent.personalisation).toEqual({
+            signin_link_en: 'https://ai-answers.example/en/signin',
+            signin_link_fr: 'https://ai-answers.example/fr/se-connecter',
+            reset_link_en: 'https://ai-answers.example/en/reset-request',
+            reset_link_fr: 'https://ai-answers.example/fr/reinitialisation',
         });
 
-        // Verify User was instantiated with normalized email
-        expect(User).toHaveBeenCalledWith(expect.objectContaining({
-            email: 'testuser@example.com'
-        }));
-
-        // The legacy 2FA secret is no longer generated or stored
-        expect(User.mock.calls[0][0]).not.toHaveProperty('twoFASecret');
-
-        // Verify success response
-        expect(res.status).toHaveBeenCalledWith(201);
+        expect(res.status).toHaveBeenCalledWith(202);
+        expect(res.json).toHaveBeenCalledWith(SENT_BODY);
     });
 
-    it('should normalize email (trim) before checking existence', async () => {
-        await signupHandler(makeReq({ email: '  testuser@example.com  ', password: 'password123' }), makeRes());
+    it('only claims the send slot once the cooldown is over', async () => {
+        const before = Date.now();
+        await signupHandler(makeReq({ email: 'new@example.com' }), makeRes());
 
-        expect(User.findOne).toHaveBeenCalledWith({
-            email: 'testuser@example.com'
-        });
+        const filter = SignupRequest.findOneAndUpdate.mock.calls[0][0];
+        expect(filter.lastSentAt.$lte.getTime()).toBeGreaterThanOrEqual(before - SIGNUP_EMAIL_COOLDOWN_MS);
+        expect(filter.lastSentAt.$lte.getTime()).toBeLessThanOrEqual(Date.now() - SIGNUP_EMAIL_COOLDOWN_MS);
     });
 
-    it('should reject if email is missing', async () => {
+    it('sends nothing inside the cooldown, with the same response', async () => {
+        SignupRequest.findOneAndUpdate.mockRejectedValue(duplicateKeyError());
         const res = makeRes();
-        await signupHandler({ body: { password: 'password123' } }, res);
+        await signupHandler(makeReq({ email: 'new@example.com' }), res);
 
-        expect(res.status).toHaveBeenCalledWith(400);
-        expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
-            message: expect.stringContaining('required')
-        }));
+        expect(GCNotifyService.sendEmail).not.toHaveBeenCalled();
+        expect(res.status).toHaveBeenCalledWith(202);
+        expect(res.json).toHaveBeenCalledWith(SENT_BODY);
+    });
+
+    it('gives the slot back and keeps the earlier link working when the email fails to send', async () => {
+        GCNotifyService.sendEmail.mockRejectedValueOnce(new Error('notify down'));
+        const res = makeRes();
+        await signupHandler(makeReq({ email: 'new@example.com' }), res);
+
+        // The only write after the claim is the slot coming back: no new
+        // token, so the earlier link's hash is still stored.
+        expect(SignupRequest.updateOne).toHaveBeenCalledTimes(1);
+        const [filter, update] = SignupRequest.updateOne.mock.calls[0];
+        expect(filter._id).toBe('request-id');
+        expect(filter.lastSentAt).toBeInstanceOf(Date);
+        expect(update).toEqual({ $set: { lastSentAt: new Date(0) } });
+        expect(res.status).toHaveBeenCalledWith(500);
     });
 
     it.each([
+        ['missing', undefined],
         ['no @', 'account'],
         ['no domain dot', 'account@account'],
         ['spaces', 'a b@example.com'],
         ['too long', `${'a'.repeat(250)}@example.com`],
         ['not a string', ['a@example.com']],
-    ])('rejects an invalid email (%s) without touching the database', async (_label, email) => {
+    ])('refuses an invalid email (%s) with a code, without touching the database', async (_label, email) => {
         const res = makeRes();
-        await signupHandler(makeReq({ email, password: 'password123' }), res);
+        await signupHandler(makeReq({ email }), res);
 
         expect(res.status).toHaveBeenCalledWith(400);
-        expect(User.findOne).not.toHaveBeenCalled();
-        expect(User).not.toHaveBeenCalled();
+        expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code: 'INVALID_EMAIL' }));
+        expect(User.exists).not.toHaveBeenCalled();
+        expect(SignupRequest.findOneAndUpdate).not.toHaveBeenCalled();
     });
 
-    it.each([
-        ['too short', 'short'],
-        ['not a string', 12345678],
-    ])('rejects a password that breaks the rule (%s) without touching the database', async (_label, password) => {
-        const res = makeRes();
-        await signupHandler(makeReq({ email: 'a@example.com', password }), res);
+    it.each(['notify.signupTemplateId', 'notify.signupExistsTemplateId'])(
+        'returns 500 without storing anything when %s is not set',
+        async (missingKey) => {
+            SettingsService.get.mockImplementation((key) => (key === missingKey ? null : SETTINGS[key] ?? null));
+            const res = makeRes();
+            await signupHandler(makeReq({ email: 'new@example.com' }), res);
 
-        expect(res.status).toHaveBeenCalledWith(400);
-        expect(User.findOne).not.toHaveBeenCalled();
-        expect(User).not.toHaveBeenCalled();
-    });
-
-    it('should reject if existing user found (normalized check)', async () => {
-        const res = makeRes();
-        User.findOne.mockResolvedValue({ _id: 'existing-id', email: 'exists@example.com' });
-
-        await signupHandler(makeReq({ email: 'Exists@Example.Com', password: 'password123' }), res);
-
-        expect(User.findOne).toHaveBeenCalledWith({ email: 'exists@example.com' });
-        expect(res.status).toHaveBeenCalledWith(400);
-        expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
-            message: 'User already exists'
-        }));
-    });
-
-    it('creates a later user as an inactive partner and does not log them in', async () => {
-        const req = makeReq({ email: 'new@example.com', password: 'password123' });
-        const res = makeRes();
-        await signupHandler(req, res);
-
-        expect(User).toHaveBeenCalledTimes(1);
-        expect(User.mock.calls[0][0]).toMatchObject({ role: 'partner', active: false });
-        expect(User.mock.calls[0][0]).not.toHaveProperty('isFirstAdmin');
-        // Logging in would put passport.user on the session and move the
-        // caller to the signed-in rate-limit bucket.
-        expect(req.login).not.toHaveBeenCalled();
-        expect(res.status).toHaveBeenCalledWith(201);
-        expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
-            user: expect.objectContaining({ role: 'partner', active: false })
-        }));
-    });
-
-    it('creates the first user as an active admin in one write and logs them in', async () => {
-        User.exists.mockResolvedValue(null);
-        const req = makeReq({ email: 'first@example.com', password: 'password123' });
-        const res = makeRes();
-        await signupHandler(req, res);
-
-        expect(User).toHaveBeenCalledTimes(1);
-        expect(User.mock.calls[0][0]).toMatchObject({ role: 'admin', active: true, isFirstAdmin: true });
-        expect(req.login).toHaveBeenCalled();
-        expect(res.status).toHaveBeenCalledWith(201);
-        expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
-            user: expect.objectContaining({ role: 'admin', active: true })
-        }));
-    });
-
-    it('saves the loser of a first-admin race as an inactive partner', async () => {
-        // Both sign-ups found the database empty; the other one claimed isFirstAdmin.
-        User.exists.mockResolvedValue(null);
-        mockNewUser((data) => (data.isFirstAdmin ? Promise.reject(duplicateKeyError()) : Promise.resolve(true)));
-        const req = makeReq({ email: 'second@example.com', password: 'password123' });
-        const res = makeRes();
-        await signupHandler(req, res);
-
-        expect(User).toHaveBeenCalledTimes(2);
-        expect(User.mock.calls[1][0]).toMatchObject({ role: 'partner', active: false });
-        expect(User.mock.calls[1][0]).not.toHaveProperty('isFirstAdmin');
-        expect(req.login).not.toHaveBeenCalled();
-        expect(res.status).toHaveBeenCalledWith(201);
-    });
-
-    it('answers "already exists" when a double submit collides on the email index', async () => {
-        mockNewUser(() => Promise.reject(duplicateKeyError()));
-        const res = makeRes();
-        await signupHandler(makeReq({ email: 'new@example.com', password: 'password123' }), res);
-
-        expect(res.status).toHaveBeenCalledWith(400);
-        expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ message: 'User already exists' }));
-    });
-
-    it('answers "already exists" when an empty-database sign-up collides on the email both times', async () => {
-        User.exists.mockResolvedValue(null);
-        mockNewUser(() => Promise.reject(duplicateKeyError()));
-        const res = makeRes();
-        await signupHandler(makeReq({ email: 'new@example.com', password: 'password123' }), res);
-
-        expect(User).toHaveBeenCalledTimes(2);
-        expect(res.status).toHaveBeenCalledWith(400);
-        expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ message: 'User already exists' }));
-    });
-
-    it('returns 500 for a save error that is not a duplicate key', async () => {
-        mockNewUser(() => Promise.reject(new Error('connection lost')));
-        const res = makeRes();
-        await signupHandler(makeReq({ email: 'new@example.com', password: 'password123' }), res);
-
-        expect(User).toHaveBeenCalledTimes(1);
-        expect(res.status).toHaveBeenCalledWith(500);
-    });
+            expect(res.status).toHaveBeenCalledWith(500);
+            expect(SignupRequest.findOneAndUpdate).not.toHaveBeenCalled();
+            expect(GCNotifyService.sendEmail).not.toHaveBeenCalled();
+        }
+    );
 });
