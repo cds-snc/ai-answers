@@ -443,7 +443,21 @@ As of 2026-12-17.
    `serviceProfileId` next to `maxTurns`.
 5. Similar questions PR (§2a): examples only from the same service profile. Must ship
    before the setting is turned on anywhere public.
-6. Before turning the setting on anywhere public: system card (EN/FR) and
+6. Fixes PR (from the 2026-12-23 code review of PR (b)). Must ship before the setting is
+   turned on anywhere public:
+   - **Switching language loses the assistant.** The English/French toggle is a full page
+     load. It keeps `?mode=`, but the referrer becomes our own site, so the entry-host
+     check fails and the chat silently gets `default` (3 questions). The EN and FR hosts
+     can't share browser storage, so the toggle link has to carry the CanadaLogin origin.
+     The server still checks it against `entryHosts`. It can be faked, but so can the
+     referring URL today.
+   - **Screen readers hear the wrong limit.** `homepage.chat.buttons.reloadAriaLabel`
+     says 3 questions in both languages. Use `{count}`, filled in from `maxTurns` in
+     `ChatInterface.js` like the heading beside it.
+   - **Longer chats are missing from "3+ questions".** With only a date range set,
+     `api/metrics/metrics-sessions.js` counts chats with exactly 3 questions (`$eq`). Use
+     `$gte: 3`, as the filtered path does, and test with a chat of more than 3 questions.
+7. Before turning the setting on anywhere public: system card (EN/FR) and
    `using-evals-for-answers.md` describe the mode.
 
 ## Phases
