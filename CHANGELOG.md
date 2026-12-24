@@ -1,5 +1,36 @@
 # Changelog
 
+## [1.222.0](https://github.com/cds-snc/ai-answers/compare/v1.221.0...v1.222.0) (2026-12-24)
+
+
+### Features
+
+* add the canadalogin service profile - off by default ([195b42a](https://github.com/cds-snc/ai-answers/commit/195b42a77b4fcf48d447aacfb10c829ccf055e5b))
+* add the canadalogin service profile - off by default ([8c38c18](https://github.com/cds-snc/ai-answers/commit/8c38c1836142034d6675b967b93a29de6aae882d))
+* add the canadalogin service profile, off by default ([add1041](https://github.com/cds-snc/ai-answers/commit/add1041215656cf8f8774adf350b02a70b28f766))
+* client takes the turn cap from the server ([cec659e](https://github.com/cds-snc/ai-answers/commit/cec659ee65d96cd8a000e0f4434d76ec081d2376))
+* client takes the turn cap from the server ([9b3ea4f](https://github.com/cds-snc/ai-answers/commit/9b3ea4f164096241a494bb9ba4a47bac219d5d9c))
+* client takes the turn cap from the server ([6f0b279](https://github.com/cds-snc/ai-answers/commit/6f0b2797c9a8b9d296724fb3d1ce4110c2bcb2d3))
+* make canadalogin profile eval-informed ([f14444e](https://github.com/cds-snc/ai-answers/commit/f14444e8d0c7e47f0d942dbef28bdfbebeb6d88c))
+
+
+### Documentation
+
+* add first canadalogin test findings to plan ([9788ee2](https://github.com/cds-snc/ai-answers/commit/9788ee243302db9bbc55ac9c7bc080a166ecbecc))
+* add pre-launch fixes to canadalogin plan ([85e02b4](https://github.com/cds-snc/ai-answers/commit/85e02b486ee0f677af98d01b3dc1ebc388667326))
+* plan ([9977fbd](https://github.com/cds-snc/ai-answers/commit/9977fbde6df7c9a824fad16443e1cbbd70787e6c))
+
+
+### Miscellaneous Chores
+
+* **deps:** pin mongoose 8.24.10 and bump connect-mongo to 6 ([053d72c](https://github.com/cds-snc/ai-answers/commit/053d72cff32b0b12350f348d2ed9b70031ce0f80))
+* mongoose 8.24.10 connect mongo 6 ([a99d010](https://github.com/cds-snc/ai-answers/commit/a99d01099438e00133abef99c775cd43e1106386))
+
+
+### Code Refactoring
+
+* group service profile settings ([371976b](https://github.com/cds-snc/ai-answers/commit/371976b85e3d7ab8c6a11bd7588cbbb3eae5edc2))
+
 ## [1.221.0](https://github.com/cds-snc/ai-answers/compare/v1.220.2...v1.221.0) (2026-12-17)
 
 
