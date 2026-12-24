@@ -100,6 +100,19 @@ describe('Integration: chat-dashboard per-interaction rows', () => {
         expect(rows.every((r) => r.department === 'IRCC')).toBe(true);
     });
 
+    it('rejects lastId when length is omitted, because cursor paging is not implemented', async () => {
+        const res = {
+            status: vi.fn().mockReturnThis(),
+            json: vi.fn(),
+        };
+        await handler({
+            method: 'GET',
+            query: { ...dateRange, lastId: '64fec1000000000000000001' },
+        }, res);
+        expect(res.status).toHaveBeenCalledWith(400);
+        expect(res.json).toHaveBeenCalledWith({ error: 'lastId pagination is not supported' });
+    });
+
     it('returns one row per interaction, all sharing the chat\'s chatId, when unfiltered', async () => {
         const body = await callHandler({});
         const rows = body.data.filter((r) => r.chatId === 'multi-dept-chat');

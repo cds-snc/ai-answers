@@ -65,7 +65,7 @@ async function batchPersistHandler(req, res) {
       const updated = await Batch.findOneAndUpdate(
         { _id: batchId, ...access },
         { $set: safeSet },
-        { new: true }
+        { returnDocument: 'after' }
       );
       console.log(`[batch-persist] updated result:`, updated ? { _id: updated._id } : null);
 

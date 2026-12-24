@@ -626,7 +626,7 @@ class ExperimentalBatchService {
                 $set: { status: 'processing', lastAttemptAt: new Date() },
                 $inc: { retryCount: 1 }
             },
-            { new: true }
+            { returnDocument: 'after' }
         );
 
         // Another worker/process already handled this item or it is not in a processable state.

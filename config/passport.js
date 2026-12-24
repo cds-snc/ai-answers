@@ -88,7 +88,7 @@ passport.use(new LocalStrategy({
       const updated = await User.findOneAndUpdate(
         { _id: user._id },
         { $inc: { loginAttempts: 1 }, $set: { loginLastFailedAt: new Date() } },
-        { new: true }
+        { returnDocument: 'after' }
       );
       if (updated && updated.loginAttempts >= MAX_LOGIN_ATTEMPTS) {
         await User.updateOne({ _id: user._id }, {
