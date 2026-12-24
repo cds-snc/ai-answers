@@ -21,10 +21,10 @@ const SERVICE_PROFILES = {
   [CANADALOGIN_SERVICE_PROFILE_ID]: {
     id: CANADALOGIN_SERVICE_PROFILE_ID,
     maxTurns: 10,
-    // A graph that never uses past answers: expert-rated examples and reused
-    // answers all come from 3-turn Q&A and would push the model toward
-    // one-shot answers. Revisit once there are expert-rated assistant chats.
-    workflow: 'GenericGraph',
+    // Eval-informed: expert-rated past answers are shown to the model as
+    // examples, but never served as the answer. Named here rather than left to
+    // workflow.default, so a change to that setting can't switch it.
+    workflow: 'GenericWithQAGraph',
     // The server grants this profile only when the setting is on and the
     // referring host is one of these (exact match). The sign-up flow is the
     // same for every portal, so the host can't tell portals apart. The French

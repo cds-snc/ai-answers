@@ -439,14 +439,14 @@ describe('chatGraphRunHandler transport setting', () => {
 
     it('grants canadalogin to a chat that asks for it from CanadaLogin, and runs its workflow', async () => {
       mockSettingsTransport('sse');
-      overrideSettings({ 'canadaLoginAssistant.enabled': 'true', 'workflow.default': 'GenericWithQAGraph' });
+      overrideSettings({ 'canadaLoginAssistant.enabled': 'true', 'workflow.default': 'GenericGraph' });
       setupGraphStream();
 
       await chatGraphRunHandler(canadaLoginRequest(), createResponse());
 
       expect(mocks.streamInput.serviceProfileId).toBe('canadalogin');
       expect(mocks.streamInput).not.toHaveProperty('requestedServiceProfile');
-      expect(mocks.getGraphApp).toHaveBeenLastCalledWith('GenericGraph');
+      expect(mocks.getGraphApp).toHaveBeenLastCalledWith('GenericWithQAGraph');
       expect(mocks.store.serviceProfileId).toBe('canadalogin');
     });
 
@@ -457,11 +457,11 @@ describe('chatGraphRunHandler transport setting', () => {
       const req = canadaLoginRequest();
       req.user = { userId: 'admin-1', role: 'admin' };
       req.isAuthenticated = () => true;
-      req.body.graph = 'GenericWithQAGraph';
+      req.body.graph = 'GenericGraph';
 
       await chatGraphRunHandler(req, createResponse());
 
-      expect(mocks.getGraphApp).toHaveBeenLastCalledWith('GenericGraph');
+      expect(mocks.getGraphApp).toHaveBeenLastCalledWith('GenericWithQAGraph');
     });
 
     it('gives default when the setting is off', async () => {

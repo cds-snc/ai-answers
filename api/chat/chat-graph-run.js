@@ -254,8 +254,7 @@ async function handler(req, res) {
     // Ignore any client-provided value to prevent unauthorized graph usage
     graphName = defaultWorkflow;
   }
-  // A profile that names a workflow runs it for everyone, admins included:
-  // e.g. canadalogin must never run a graph that reuses past answers.
+  // A profile that names a workflow runs it for everyone, admins included.
   if (profileWorkflow) {
     graphName = profileWorkflow;
   }

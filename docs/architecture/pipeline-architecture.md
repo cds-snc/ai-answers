@@ -934,8 +934,8 @@ Each node can:
   only when `canadaLoginAssistant.enabled` is on (off by default) and the normalized
   referring URL's host is `login.canada.ca`, `connexion.canada.ca` or
   `auth.login-connexion.canada.ca`. A profile that names a `workflow` runs that graph for
-  everyone, admins included: `canadalogin` runs `GenericGraph`, so it never uses
-  expert-rated examples or reused answers. The profile a chat started with is saved on
+  everyone, admins included: `canadalogin` runs `GenericWithQAGraph`, so it is
+  eval-informed: expert-rated examples, but no reused answers. The profile a chat started with is saved on
   `Chat.serviceProfileId` (via the request context, like `rejectedReferrerHost`).
 - **Turn cap.** A conversation allows `maxTurns` questions (`config/service-profiles.js`;
   3 for `default`, 10 for `canadalogin`). The cap is there for accuracy: the more turns a conversation runs, the

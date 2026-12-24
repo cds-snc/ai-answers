@@ -72,7 +72,7 @@ answers.
 | Scenario loading | **In the prompt PR**, with the scenario file: loading it changes `agents/prompts/systemPrompt.js`. So does the `<assistant-mode>` tag, since nothing reads it until the scenario exists. |
 | Link domains | **No `allowedLinkDomains` in v1.** Citations already must be on a GC host (`isGovernmentUrl`, AIA-007), which blocks look-alikes and includes every CanadaLogin host. Without a registry we don't know each portal's own domain to allow. |
 | Later turns | **The profile is checked again on every turn**, not looked up from the `Chat`. Every request sends `mode` and the referring URL anyway. A client that switches mid-chat gets nothing a new chat wouldn't. `Chat.serviceProfileId` records the profile the chat started with, for dashboards. |
-| Similar questions | **Off by workflow.** The profile names `GenericGraph`, which never uses past answers, and it runs for admins too. No graph node checks the profile. |
+| Similar questions | **On** (changed 2026-12-23; was off). The profile names `GenericWithQAGraph`, so chats are eval-informed: expert-rated past answers are shown as examples, never reused as the answer. Examples must come from the same service profile (§2a, **not built yet**). It runs for admins too. No graph node checks the profile id. |
 
 ## What exists today (relevant code)
 
@@ -150,7 +150,7 @@ A profile is a plain server-side config object, e.g. `config/service-profiles.js
 |---|---|---|
 | `id` | `default` | `canadalogin` |
 | `maxTurns` | 3 | 10 |
-| `workflow` | none (the `workflow.default` setting or an admin's choice) | `GenericGraph`: no expert-rated examples, no reused answers |
+| `workflow` | none (the `workflow.default` setting or an admin's choice) | `GenericWithQAGraph`: expert-rated examples, no reused answers |
 | `enabledSetting` | none | `canadaLoginAssistant.enabled` (off by default) |
 | `entryHosts` | none | `login.canada.ca`, `connexion.canada.ca`, `auth.login-connexion.canada.ca` (§1) |
 | `scenario` (prompt PR) | none (context agent picks the department) | `canadalogin-assistant` (a scenario file, like a department partner's) |
@@ -189,7 +189,7 @@ an existing graph and the nodes read its fields:
 
 | Step | Reads | Effect in the `canadalogin` profile |
 |---|---|---|
-| Workflow choice (`chat-graph-run.js`) | `workflow` | Runs `GenericGraph`: no expert-rated examples (similar questions) and no reused answers. Past answers come from 3-turn Q&A and would push the model toward one-shot answers. Switch to an eval-informed graph once there are expert-rated assistant chats. |
+| Workflow choice (`chat-graph-run.js`) | `workflow` | Runs `GenericWithQAGraph`: expert-rated examples (similar questions), no reused answers. Examples must come from `canadalogin` chats only (§2a, not built yet). |
 | `answerNode` | `maxTurns` | Uses the profile's turn cap for `<final-turn>`. The prompt PR adds the scenario and the tag below. |
 | `verifyNode` | nothing new | The existing GC-host check on citations applies. |
 
@@ -223,6 +223,44 @@ an older signature.
 
 Also measure token growth over 10 turns. `conversationHistory` is sent in full,
 so the context and answer costs on turn 10 may need history trimming.
+
+### 2a. Similar questions stay within a service profile (to build)
+
+Decided 2026-12-23 (Lisa). **An expert-rated example may only inform answers in the
+service profile it came from.** An expert rates a question and answer from a `canadalogin`
+step-by-step chat. When someone asks a similar question in a `canadalogin` chat, that
+example can be used. Examples from regular chats never are. The rule works both ways:
+regular chats never see `canadalogin` examples, whose one-step-at-a-time answers would be
+wrong there. It applies to every profile we add.
+
+Until experts have rated some `canadalogin` chats, the mode simply gets no examples.
+
+**Today there is no such filter.** Retrieval filters on department, rating, recency and
+language, so a `canadalogin` chat would get examples from regular chats, and the reverse.
+Build this **before the setting is turned on for the public**.
+
+Work, following how `department` is already handled:
+
+- **Store it:** copy `Chat.serviceProfileId` onto the embedding with the other feedback
+  metadata (`EmbeddingMetadataService.js`, `models/embedding.js`, and
+  `addExpertFeedbackEmbedding` in both vector services). The AI-eval guard is unchanged.
+- **Filter on it:** both vector services (`DocDBVectorService`, `IMVectorService`), before
+  the top matches are picked, so other profiles' matches can't crowd out eligible ones.
+- **Pass it:** the `similarQuestions` nodes send `state.serviceProfileId` through
+  `QuestionAnswerService`. A missing profile is an error, not "no filter".
+- **Reused answers too:** the instant-answer path (`SimilarAnswerService`) needs the same
+  filter, or a graph that reuses answers could serve a `canadalogin` step in a regular chat.
+- **Existing data:** embeddings with no profile are all from regular chats. Backfill them
+  as `default` before the filter goes live, or regular chats lose their examples. Check
+  that DocumentDB supports the filter and has the index it needs.
+- **Tests:** no example crosses profiles in either direction, in both vector services.
+
+**No department filter for `canadalogin`, at least for now** (decided 2026-12-23, Lisa).
+Its examples are filtered by profile only, and a question with no matched department still
+gets them. The same sign-up question could match different departments depending on the
+portal, which would split or empty a small pool. Regular chats keep the same-department
+rule. Make this a field on the profile, so the `similarQuestions` node doesn't check the
+profile id. This is a risk to come back to: see "Examples from another portal" in Risks.
 
 ### 3. Prompt and scenario content (prompt-maintainer work)
 
@@ -365,12 +403,12 @@ Ask for the SIC and GCKey/SIP migration help pages in Phase 0.
 A new mode with its own behaviour counts as a pipeline change:
 
 - `docs/architecture/pipeline-architecture.md`: mode flag, node changes, similarQuestions
-  off in this mode
+  on in this mode
 - `SYSTEM_CARD.md` + `SYSTEM_CARD_FR.md`: plain-language description, the
   never-share-codes guarantee, and the domain-restricted links (a safety claim, so both
   languages must match)
-- `docs/architecture/using-evals-for-answers.md`: eval-informed answering is off in
-  assistant mode
+- `docs/architecture/using-evals-for-answers.md`: eval-informed answering is on in
+  assistant mode, with examples only from the same service profile
 
 ## Progress
 
@@ -393,7 +431,7 @@ As of 2026-12-17.
    from the server turned out to affect only the read-only review page, which never shows
    the limit: a live chat counts only answered turns, like the server.
 2. PR (b), stacked on (c) (branch `canadalogin-profile`): the `canadalogin` profile
-   (`maxTurns` 10, `workflow` `GenericGraph`, `entryHosts`), `resolveServiceProfileId`
+   (`maxTurns` 10, `workflow` `GenericWithQAGraph`, `entryHosts`), `resolveServiceProfileId`
    on every turn in `chat-graph-run.js`, the client sending `?mode=` as
    `requestedServiceProfile`, `Chat.serviceProfileId`, and the
    `canadaLoginAssistant.enabled` setting (off) with a Settings page control.
@@ -402,7 +440,9 @@ As of 2026-12-17.
 4. UI PR: the assistant intro (§4) and a limit message that points to the call centre.
    The client needs to know its profile for these; the result can carry
    `serviceProfileId` next to `maxTurns`.
-5. Before turning the setting on anywhere public: system card (EN/FR) and
+5. Similar questions PR (§2a): examples only from the same service profile. Must ship
+   before the setting is turned on anywhere public.
+6. Before turning the setting on anywhere public: system card (EN/FR) and
    `using-evals-for-answers.md` describe the mode.
 
 ## Phases
@@ -410,9 +450,9 @@ As of 2026-12-17.
 | Phase | Work | Depends on |
 |---|---|---|
 | 0. Discovery | ~~Get our servers access to `login.canada.ca`~~ (done 2026-11-26). With the CanadaLogin team: the help-page URL for each journey; per-portal differences; common sticking points from call-centre data; which pages get the link. Lisa builds demo pages on the right domains for testing. | — |
-| 1. Plumbing (behind a `canadaLoginAssistant.enabled` setting, off) | Service profiles (`default` + `canadalogin`), server-validated profile selection (entry hosts), `Chat.serviceProfileId`, per-profile turn cap (client + server + locale), profile's workflow (no past answers) | — |
+| 1. Plumbing (behind a `canadaLoginAssistant.enabled` setting, off) | Service profiles (`default` + `canadalogin`), server-validated profile selection (entry hosts), `Chat.serviceProfileId`, per-profile turn cap (client + server + locale), profile's workflow (eval-informed) | — |
 | 2. Prompt | Assistant scenario, fix to the `scenarios-all.js` sign-in rule, multi-turn eval batch | Phase 0 content; multi-turn dataset support |
-| 3. Pilot | Turn on for 1–2 of the 8 SIC portals (choose by volume and partner readiness); partner expert evals; dashboard filter | Phases 1–2 |
+| 3. Pilot | Similar questions limited to the same service profile (§2a), then turn on for 1–2 of the 8 SIC portals (choose by volume and partner readiness); partner expert evals; dashboard filter | Phases 1–2 |
 | 4. Expand | Remaining SIC portals; GCKey/SIP migration as more portals onboard; consider recovery and lost-authenticator journeys | Pilot results |
 
 **PR breakdown for review:** Phase 1 splits into (a) service profiles with only `default`,
@@ -434,6 +474,13 @@ own PR(s), reviewed by a maintainer.
 - **The assistant can't see the screen.** Being proactive depends on what the user reports.
   The scenario must make the assistant ask what the user sees, not assume they're on the
   step it expects.
+- **Examples from another portal.** `canadalogin` examples aren't filtered by department
+  (§2a), so a rated answer about one account can inform an answer about another. That is
+  fine while the steps are the same everywhere, but each account may have implemented
+  CanadaLogin really differently. An example could then teach the wrong steps for the
+  user's account. Come back to this before the pilot goes past its first portals, or
+  sooner if experts see steps from the wrong account. The fix would be to filter by portal
+  or department as well, which needs a reliable way to know the portal (open question 4).
 - **Cost.** 10-turn chats with full history cost several times as much as a 3-turn chat.
   The cap and the server-validated mode limit this; measure it in the pilot.
 
