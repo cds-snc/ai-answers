@@ -53,7 +53,8 @@ const ChatInterface = ({
   displayStatus,
   currentDepartment,
   currentTopic,
-  MAX_CONVERSATION_TURNS,
+  maxTurns,
+  limitReached,
   t,
   lang,
   adminLang,
@@ -996,7 +997,7 @@ const ChatInterface = ({
                           citationUrl={citationUrl}
                           showSkipButton={
                             !readOnly &&
-                            turnCount < MAX_CONVERSATION_TURNS &&
+                            !limitReached &&
                             !isLoading
                           }
                           onSkip={focusTextarea}
@@ -1144,16 +1145,14 @@ const ChatInterface = ({
           </>
         )}
 
-        {!readOnly && turnCount >= MAX_CONVERSATION_TURNS && (
+        {!readOnly && limitReached && (
           <div key="limit-reached" className="message ai">
             <div className="limit-reached-message">
               <h3 className="sr-only">
-                {safeT("homepage.chat.messages.limitReachedHeading")}
+                {safeT("homepage.chat.messages.limitReachedHeading").replace("{count}", formatNumber(maxTurns, lang))}
               </h3>
               <p>
-                {safeT("homepage.chat.messages.limitReached", {
-                  count: MAX_CONVERSATION_TURNS,
-                })}
+                {safeT("homepage.chat.messages.limitReached").replace("{count}", formatNumber(maxTurns, lang))}
               </p>
               <button
                 onClick={handleReload}
@@ -1168,7 +1167,7 @@ const ChatInterface = ({
       </div>
       </section>
 
-      {!readOnly && turnCount < MAX_CONVERSATION_TURNS && (
+      {!readOnly && !limitReached && (
         <section aria-labelledby="chat-input-heading" className="input-area mt-200">
           <h2 id="chat-input-heading" className="sr-only">{safeT("homepage.chat.input.heading")}</h2>
           {!isLoading && (
@@ -1339,8 +1338,8 @@ const ChatInterface = ({
   // debug panel. The bubble — testing notice, chat, and "return to edit"/
   // "how to submit" — has to end above it, not swallow Options into the
   // same box. Same gating condition it always had (input-area's own
-  // `!readOnly && turnCount < MAX_CONVERSATION_TURNS`).
-  const chatOptions = !readOnly && turnCount < MAX_CONVERSATION_TURNS && (
+  // `!readOnly && !limitReached`).
+  const chatOptions = !readOnly && !limitReached && (
     <ChatOptions
       safeT={safeT}
       modelSelection={modelSelection}

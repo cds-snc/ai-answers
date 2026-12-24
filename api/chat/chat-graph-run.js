@@ -345,8 +345,10 @@ async function handler(req, res) {
           ...extractCompletedTurns([{ sender: 'ai', interaction: result }]),
         ]);
         resultSent = true;
-        // Include server-generated chatId so client can store it
-        writeGraphEvent('result', { ...result, historySignature, chatId: req.chatId });
+        // Include server-generated chatId so client can store it. maxTurns is the
+        // chat's cap: the client has no copy of it and stops asking at this many
+        // answers, so it never runs into the 409 above.
+        writeGraphEvent('result', { ...result, historySignature, chatId: req.chatId, maxTurns });
       }
     },
   };
