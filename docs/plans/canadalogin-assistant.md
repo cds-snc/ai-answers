@@ -493,3 +493,18 @@ own PR(s), reviewed by a maintainer.
 3. ~~When can our servers read `login.canada.ca`?~~ Fixed by the CanadaLogin team (see §3).
 4. Does any portal need steps that differ from the shared help pages? If so, that's when
    to add a per-portal registry and an explicit `&portal=` on the launch link.
+   **The sign-in page knows the portal** (checked 2026-12-23 for FCAC and VAC healthshare).
+   Its URL has a `client_id` that differs between the two portals, while `themeId` and
+   `identity_source_ids` are the same. The sign-up flow's URL has no such ID. We can't read
+   `client_id` ourselves: the referrer is only the origin, and we drop query strings (these
+   also carry per-session values, so never store or paste the full URL). CanadaLogin could
+   use it to put a plain name on the launch link, e.g. `&portal=fcac`, which we'd check
+   against a fixed list. Ask the CanadaLogin team:
+   - Can the launch link carry a portal name based on `client_id`?
+   - Is `client_id` stable for each portal, and the same when someone starts from the
+     portal's French site? (Switching language on the sign-in page keeps it.)
+   - Can the launch link follow the language shown on the page? The sign-in page's language
+     toggle doesn't change the URL: it still says `lang=en` when the page is in French
+     (checked 2026-12-23, FCAC and VAC healthshare). A link built from the URL's `lang`
+     would send French readers to the English assistant.
+   - Can the sign-up flow and help pages pass the portal too, or only the sign-in page?
