@@ -36,7 +36,7 @@ describe('resolveServiceProfileId', () => {
   it('gives default when the setting is off', () => {
     const isSettingOn = vi.fn(() => false);
     expect(resolve('canadalogin', 'https://login.canada.ca/', isSettingOn)).toBe('default');
-    expect(isSettingOn).toHaveBeenCalledWith('canadaLoginAssistant.enabled');
+    expect(isSettingOn).toHaveBeenCalledWith('serviceProfiles.canadalogin.enabled');
   });
 
   it.each([

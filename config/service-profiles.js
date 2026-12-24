@@ -29,7 +29,7 @@ const SERVICE_PROFILES = {
     // referring host is one of these (exact match). The sign-up flow is the
     // same for every portal, so the host can't tell portals apart. The French
     // help pages are on connexion.canada.ca (login.canada.ca/fr/ redirects there).
-    enabledSetting: 'canadaLoginAssistant.enabled',
+    enabledSetting: 'serviceProfiles.canadalogin.enabled',
     entryHosts: ['login.canada.ca', 'connexion.canada.ca', 'auth.login-connexion.canada.ca'],
   },
 };

@@ -931,7 +931,7 @@ Each node can:
   [conversation integrity](../plans/conversation_integrity_plan.md).
 - **Service profile.** `chat-graph-run.js` picks the profile on every turn. The page's
   `?mode=` (sent as `requestedServiceProfile`) only asks: the server grants `canadalogin`
-  only when `canadaLoginAssistant.enabled` is on (off by default) and the normalized
+  only when `serviceProfiles.canadalogin.enabled` is on (off by default) and the normalized
   referring URL's host is `login.canada.ca`, `connexion.canada.ca` or
   `auth.login-connexion.canada.ca`. A profile that names a `workflow` runs that graph for
   everyone, admins included: `canadalogin` runs `GenericWithQAGraph`, so it is

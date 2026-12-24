@@ -151,7 +151,7 @@ A profile is a plain server-side config object, e.g. `config/service-profiles.js
 | `id` | `default` | `canadalogin` |
 | `maxTurns` | 3 | 10 |
 | `workflow` | none (the `workflow.default` setting or an admin's choice) | `GenericWithQAGraph`: expert-rated examples, no reused answers |
-| `enabledSetting` | none | `canadaLoginAssistant.enabled` (off by default) |
+| `enabledSetting` | none | `serviceProfiles.canadalogin.enabled` (off by default) |
 | `entryHosts` | none | `login.canada.ca`, `connexion.canada.ca`, `auth.login-connexion.canada.ca` (§1) |
 | `scenario` (prompt PR) | none (context agent picks the department) | `canadalogin-assistant` (a scenario file, like a department partner's) |
 | `introKey` / `limitReachedKey` (UI PR) | current locale keys | assistant-mode locale keys |
@@ -434,7 +434,8 @@ As of 2026-12-17.
    (`maxTurns` 10, `workflow` `GenericWithQAGraph`, `entryHosts`), `resolveServiceProfileId`
    on every turn in `chat-graph-run.js`, the client sending `?mode=` as
    `requestedServiceProfile`, `Chat.serviceProfileId`, and the
-   `canadaLoginAssistant.enabled` setting (off) with a Settings page control.
+   `serviceProfiles.canadalogin.enabled` setting (off), in a "Service profiles" group on the
+   Settings page. Each new profile adds its own on/off setting there.
 3. Prompt PR (maintainers): the `canadalogin-assistant` scenario file, loading it in
    `systemPrompt.js`, the profile's `scenario` field and the `<assistant-mode>` tag.
 4. UI PR: the assistant intro (§4) and a limit message that points to the call centre.
@@ -450,7 +451,7 @@ As of 2026-12-17.
 | Phase | Work | Depends on |
 |---|---|---|
 | 0. Discovery | ~~Get our servers access to `login.canada.ca`~~ (done 2026-11-26). With the CanadaLogin team: the help-page URL for each journey; per-portal differences; common sticking points from call-centre data; which pages get the link. Lisa builds demo pages on the right domains for testing. | — |
-| 1. Plumbing (behind a `canadaLoginAssistant.enabled` setting, off) | Service profiles (`default` + `canadalogin`), server-validated profile selection (entry hosts), `Chat.serviceProfileId`, per-profile turn cap (client + server + locale), profile's workflow (eval-informed) | — |
+| 1. Plumbing (behind a `serviceProfiles.canadalogin.enabled` setting, off) | Service profiles (`default` + `canadalogin`), server-validated profile selection (entry hosts), `Chat.serviceProfileId`, per-profile turn cap (client + server + locale), profile's workflow (eval-informed) | — |
 | 2. Prompt | Assistant scenario, fix to the `scenarios-all.js` sign-in rule, multi-turn eval batch | Phase 0 content; multi-turn dataset support |
 | 3. Pilot | Similar questions limited to the same service profile (§2a), then turn on for 1–2 of the 8 SIC portals (choose by volume and partner readiness); partner expert evals; dashboard filter | Phases 1–2 |
 | 4. Expand | Remaining SIC portals; GCKey/SIP migration as more portals onboard; consider recovery and lost-authenticator journeys | Pilot results |

@@ -90,7 +90,7 @@ const SETTINGS_LOAD_DEFAULTS = {
   'downloadWebPage.cache.enabled': 'false',
   'downloadWebPage.cache.durationHours': '12',
   'guardrail.indigenousLanguageBlocking': 'true',
-  'canadaLoginAssistant.enabled': 'false',
+  'serviceProfiles.canadalogin.enabled': 'false',
   'systemHealth.enabled': 'false',
   'systemHealth.checks.database.enabled': 'true',
   'systemHealth.checks.search.enabled': 'true',
@@ -137,7 +137,7 @@ const SECTION_KEYS = {
   general: [
     'siteStatus', 'deploymentMode', 'vectorServiceType', 'workflow.default',
     'chat.transport', 'model.default', 'search.default', 'search.canadaca.dailyLimit',
-    'guardrail.indigenousLanguageBlocking', 'canadaLoginAssistant.enabled', 'site.baseUrl',
+    'guardrail.indigenousLanguageBlocking', 'serviceProfiles.canadalogin.enabled', 'site.baseUrl',
   ],
   cache: ['searchContext.cache.enabled', 'searchContext.cache.durationHours', 'downloadWebPage.cache.enabled', 'downloadWebPage.cache.durationHours'],
   health: [
@@ -202,7 +202,7 @@ const FIELD_META = {
   'searchContext.cache.enabled': { fieldId: 'search-context-cache-enabled', labelKey: 'settings.searchContextCache.enabledLabel' },
   'searchContext.cache.durationHours': { fieldId: 'search-context-cache-duration-hours', labelKey: 'settings.searchContextCache.durationHoursLabel' },
   'guardrail.indigenousLanguageBlocking': { fieldId: 'indigenous-language-blocking', labelKey: 'settings.indigenousLanguageBlocking.label' },
-  'canadaLoginAssistant.enabled': { fieldId: 'canadalogin-assistant-enabled', labelKey: 'settings.canadaLoginAssistant.label' },
+  'serviceProfiles.canadalogin.enabled': { fieldId: 'canadalogin-assistant-enabled', labelKey: 'settings.serviceProfiles.canadalogin.label' },
   'systemHealth.enabled': { fieldId: 'health-enabled', labelKey: 'settings.health.enabledLabel' },
   'systemHealth.checks.database.enabled': { fieldId: 'health-database-enabled', labelKey: 'settings.health.databaseEnabledLabel' },
   'systemHealth.checks.search.enabled': { fieldId: 'health-search-enabled', labelKey: 'settings.health.searchEnabledLabel' },
@@ -471,7 +471,7 @@ const SettingsPage = ({ lang = 'en' }) => {
       setDownloadWebPageCacheEnabled(String(settings['downloadWebPage.cache.enabled'] ?? 'false'));
       setDownloadWebPageCacheDurationHours(String(settings['downloadWebPage.cache.durationHours'] ?? '12'));
       setIndigenousLanguageBlocking(String(settings['guardrail.indigenousLanguageBlocking'] ?? 'true'));
-      setCanadaLoginAssistantEnabled(String(settings['canadaLoginAssistant.enabled'] ?? 'false'));
+      setCanadaLoginAssistantEnabled(String(settings['serviceProfiles.canadalogin.enabled'] ?? 'false'));
       setHealthEnabled(String(settings['systemHealth.enabled'] ?? 'false'));
       setHealthDatabaseEnabled(String(settings['systemHealth.checks.database.enabled'] ?? 'true'));
       setHealthSearchEnabled(String(settings['systemHealth.checks.search.enabled'] ?? 'true'));
@@ -932,23 +932,26 @@ const SettingsPage = ({ lang = 'en' }) => {
             <option value="false">{t('common.off')}</option>
           </select>
 
-            {fieldErrors['canadaLoginAssistant.enabled'] && (
-              <FeedbackInlineError id="canadalogin-assistant-enabled-error" message={fieldErrors['canadaLoginAssistant.enabled']} announce={false} />
+          <fieldset className="canada-ca-choice-fieldset">
+            <legend className="heading-size-h3 mt-400 mb-100">{t('settings.serviceProfiles.title')}</legend>
+            {fieldErrors['serviceProfiles.canadalogin.enabled'] && (
+              <FeedbackInlineError id="canadalogin-assistant-enabled-error" message={fieldErrors['serviceProfiles.canadalogin.enabled']} announce={false} />
             )}
-          <label htmlFor="canadalogin-assistant-enabled" className="filter-label display-block mt-200">
-            {t('settings.canadaLoginAssistant.label')}
-          </label>
-          <select
-            id="canadalogin-assistant-enabled"
-            className="filter-select"
-            value={canadaLoginAssistantEnabled}
-            onChange={(e) => { const v = e.target.value; setCanadaLoginAssistantEnabled(v); stageChange('canadaLoginAssistant.enabled', v); }}
-            disabled={sectionSaving.general}
-            aria-describedby={fieldErrors['canadaLoginAssistant.enabled'] ? 'canadalogin-assistant-enabled-error' : undefined}
-          >
-            <option value="true">{t('common.on')}</option>
-            <option value="false">{t('common.off')}</option>
-          </select>
+            <label htmlFor="canadalogin-assistant-enabled" className="filter-label display-block mt-200">
+              {t('settings.serviceProfiles.canadalogin.label')}
+            </label>
+            <select
+              id="canadalogin-assistant-enabled"
+              className="filter-select"
+              value={canadaLoginAssistantEnabled}
+              onChange={(e) => { const v = e.target.value; setCanadaLoginAssistantEnabled(v); stageChange('serviceProfiles.canadalogin.enabled', v); }}
+              disabled={sectionSaving.general}
+              aria-describedby={fieldErrors['serviceProfiles.canadalogin.enabled'] ? 'canadalogin-assistant-enabled-error' : undefined}
+            >
+              <option value="true">{t('common.on')}</option>
+              <option value="false">{t('common.off')}</option>
+            </select>
+          </fieldset>
 
           <SectionSaveControls
             section="general"

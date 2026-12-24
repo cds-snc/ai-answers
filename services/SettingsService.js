@@ -189,7 +189,7 @@ const SETTING_DEFAULTS = {
   'connectivity.simulation.search': 'false',
   'connectivity.simulation.llm': 'false',
   // CanadaLogin assistant mode (config/service-profiles.js). Off until the pilot.
-  'canadaLoginAssistant.enabled': 'false',
+  'serviceProfiles.canadalogin.enabled': 'false',
   'session.singleAnonymousChatRunEnabled': 'true',
   // Same values as DEFAULT_ANONYMOUS_CHAT_RUN_BUDGET* in middleware/rate-limiter.js.
   'session.anonymousChatRunBudget': '300',

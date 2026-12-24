@@ -429,7 +429,7 @@ describe('chatGraphRunHandler transport setting', () => {
       const base = mocks.settingsGet.getMockImplementation();
       mocks.settingsGet.mockImplementation((key) => (Object.hasOwn(overrides, key) ? overrides[key] : base(key)));
     };
-    const withAssistantSetting = (value) => overrideSettings({ 'canadaLoginAssistant.enabled': value });
+    const withAssistantSetting = (value) => overrideSettings({ 'serviceProfiles.canadalogin.enabled': value });
     const canadaLoginRequest = () => {
       const req = createRequest();
       req.body.input.requestedServiceProfile = 'canadalogin';
@@ -439,7 +439,7 @@ describe('chatGraphRunHandler transport setting', () => {
 
     it('grants canadalogin to a chat that asks for it from CanadaLogin, and runs its workflow', async () => {
       mockSettingsTransport('sse');
-      overrideSettings({ 'canadaLoginAssistant.enabled': 'true', 'workflow.default': 'GenericGraph' });
+      overrideSettings({ 'serviceProfiles.canadalogin.enabled': 'true', 'workflow.default': 'GenericGraph' });
       setupGraphStream();
 
       await chatGraphRunHandler(canadaLoginRequest(), createResponse());
