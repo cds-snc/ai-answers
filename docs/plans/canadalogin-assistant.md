@@ -369,8 +369,66 @@ text message / phone call verification". The pasted text doesn't include
 their URLs. Collect them from the live pages in Phase 0. The scenario maps step → problems page so the
 assistant downloads the right one when the user reports a problem.
 
-**Migration journeys need their own pages.** This page covers creating an account only.
-Ask for the SIC and GCKey/SIP migration help pages in Phase 0.
+**Migration has its own page** (see §3b). The page above covers creating an account only.
+
+### 3b. What the first test chat showed (2026-12-24)
+
+Lisa tested the plumbing on the preview, before any scenario exists, as someone whose old
+FCAC sign-in method was gone (chat `189676a0-6c47-405e-a278-f0929e5c0632`). The 10-question
+cap worked. The answers were wrong or incomplete in ways **the scenario has to cover**. We
+are not changing `scenarios-all.js` for this now.
+
+**Work from the published help pages only.** Part of the goal is to learn whether
+CanadaLogin's online content is complete enough. When the pages don't answer something,
+record it below as a content gap. Don't fill it from other sources, and don't let the
+assistant guess.
+
+Source for moving to CanadaLogin:
+`login.canada.ca/en/users/get-started/updating-signin-method/`
+(FR: `connexion.canada.ca/fr/utilisateurs/se-lancer-connexioncanada/mise-a-jour-methode-connexion/`).
+
+Services using CanadaLogin, with a link to each portal:
+`login.canada.ca/en/users/what-is-canadalogin/participating-services/` (9 services on
+2026-12-24, including FCAC Secure Portal and VAC Healthshare).
+
+What the scenario has to get right:
+
+- **Ask which account first**, unless the launch link says. The referring URL can't tell
+  us it's FCAC. Check the answer against the participating services page: a service not on
+  it may still use GCKey or Interac.
+- **Ask whether they already have an account on that service.** If so, this is a move, not
+  a new registration.
+- **Moving keeps the existing account only if the old method is connected.** After creating
+  a CanadaLogin, the user signs in with the GCKey or Interac sign-in partner they last used
+  for that service. The test answers said only to create a new login, which could leave the
+  user without their account.
+- **Warn before they choose the old method.** With the wrong one, they have to create
+  another CanadaLogin with a different email address and connect again.
+- **An old method may have expired**: Interac after a year without signing in, GCKey after
+  two. Then they need a new account on the service, or that service's own recovery process.
+- **Each service is updated separately**, with the same CanadaLogin.
+- **What they need**: an email address, a password, and a phone or passkey device. There
+  is no username (a test answer said there was).
+- **Explain why there are two**: CanadaLogin is how you sign in; the FCAC account is the
+  service's own. The user asked this directly.
+- **Cite the page that covers the step.** Three of the four answers cited the general
+  sign-in page.
+- **Overrides the shared rule** in `scenarios-all.js` that most accounts "must register
+  again to change method". That is wrong for a service moving to CanadaLogin, so the
+  scenario must say so.
+- **Name**: "CanadaLogin", one word. The answers wrote "Canada Login".
+
+Content gaps found so far in the help pages:
+
+- They don't say whether information in the existing account has to be entered again. The
+  user asked this directly.
+- They list FCAC Secure Portal as using CanadaLogin, but don't say whether each service
+  follows the general steps or has its own.
+- They don't say what to do if the sign-in page shows only CanadaLogin and the user is
+  looking for their old method. The page explains the order only from the update steps.
+
+Use this conversation as a multi-turn eval case: same four questions, checked against the
+points above.
 
 ### 4. UI (minimal)
 
@@ -514,7 +572,7 @@ own PR(s), reviewed by a maintainer.
    `client_id` ourselves: the referrer is only the origin, and we drop query strings (these
    also carry per-session values, so never store or paste the full URL). CanadaLogin could
    use it to put a plain name on the launch link, e.g. `&portal=fcac`, which we'd check
-   against a fixed list. Ask the CanadaLogin team:
+   against a fixed list. Not known yet:
    - Can the launch link carry a portal name based on `client_id`?
    - Is `client_id` stable for each portal, and the same when someone starts from the
      portal's French site? (Switching language on the sign-in page keeps it.)
