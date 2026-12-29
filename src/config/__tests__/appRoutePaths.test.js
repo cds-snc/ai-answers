@@ -38,6 +38,13 @@ describe('appRoutePaths', () => {
     expect(isPublicAuthExemptPath('/fr/deconnexion/')).toBe(true);
   });
 
+  // Opened from the sign-up email, possibly in a browser that is signed in.
+  // A session check there would send the person to sign-in mid-form.
+  it('keeps the sign-up "choose your password" page public in both languages', () => {
+    expect(isPublicAuthExemptPath('/en/register-complete', true)).toBe(true);
+    expect(isPublicAuthExemptPath('/fr/finaliser-inscription', true)).toBe(true);
+  });
+
   it('treats the home routes as protected when chat requires auth', () => {
     expect(isPublicAuthExemptPath('/', true)).toBe(false);
     expect(isPublicAuthExemptPath('/en', true)).toBe(false);

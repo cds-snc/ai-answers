@@ -4,6 +4,7 @@ export const ROUTE_SLUGS = {
   about:                   { en: 'about',                        fr: 'a-propos' },
   'system-card':           { en: 'system-card',                  fr: 'fiche-systeme' },
   register:                { en: 'register',                     fr: 's-inscrire' },
+  'register-complete':     { en: 'register-complete',            fr: 'finaliser-inscription' },
   logout:                  { en: 'logout',                       fr: 'deconnexion' },
   'reset-request':         { en: 'reset-request',                fr: 'reinitialisation' },
   'reset-verify':          { en: 'reset-verify',                 fr: 'verification-reinitialisation' },

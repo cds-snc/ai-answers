@@ -55,6 +55,7 @@ import feedbackExpertNeverStaleHandler from '../api/feedback/feedback-expert-nev
 import feedbackUpdateExpertHandler from '../api/feedback/feedback-update-expert.js';
 import dbLogHandler from '../api/db/db-log.js';
 import signupHandler from '../api/auth/auth-signup.js';
+import signupCompleteHandler from '../api/auth/auth-signup-complete.js';
 import loginHandler from '../api/auth/auth-login.js';
 import logoutHandler from '../api/auth/auth-logout.js';
 import verify2FAHandler from '../api/auth/auth-verify-2fa.js';
@@ -409,6 +410,7 @@ app.all('/api/db/db-check', dbCheckhandler);
 app.all('/api/db/db-log', dbLogHandler);
 app.get('/api/db/db-chat-logs', dbChatLogsHandler);
 app.post('/api/auth/auth-signup', signupHandler);
+app.post('/api/auth/auth-signup-complete', signupCompleteHandler);
 app.post('/api/auth/auth-login', loginHandler);
 app.post('/api/auth/auth-logout', logoutHandler);
 app.get('/api/auth/auth-me', meHandler);

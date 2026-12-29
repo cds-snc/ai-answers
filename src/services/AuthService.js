@@ -194,6 +194,31 @@ class AuthService {
     return data;
   }
 
+  // Sign-up, step 2: the code from the emailed link and the chosen password.
+  // err.code is 'SIGNUP_INVALID_LINK' or 'PASSWORD_RULE'. Only the very first
+  // user comes back active and signed in.
+  static async completeSignup({ code, password }) {
+    const response = await fetch(getApiUrl('auth-signup-complete'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ code, password }),
+    });
+    if (!response.ok) {
+      const json = await response.json().catch(() => ({}));
+      const err = new Error('Signup failed');
+      err.code = json.code || null;
+      throw err;
+    }
+    const data = await response.json();
+    if (data.user?.active) {
+      // Cookies are set automatically by the server
+      this.currentUser = data.user;
+      this.sessionExpiresAt = data.sessionExpiresAt ? new Date(data.sessionExpiresAt).getTime() : null;
+    }
+    return data;
+  }
+
   static async login(email, password) {
     const data = await postSignInStep('auth-login', { email, password });
     // If backend indicates twoFA is required, do not cache user yet
@@ -264,7 +289,7 @@ class AuthService {
   }
 
   static isPublicRoute(pathname) {
-    const publicRouteNames = ['signin', 'about', 'system-card', 'register', 'logout', 'reset-request', 'reset-verify', 'reset-complete'];
+    const publicRouteNames = ['signin', 'about', 'system-card', 'register', 'register-complete', 'logout', 'reset-request', 'reset-verify', 'reset-complete'];
     const publicPaths = ['/', '/contact'];
     for (const name of publicRouteNames) {
       const slugs = ROUTE_SLUGS[name];

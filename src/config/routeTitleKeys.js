@@ -28,6 +28,7 @@ const ROUTE_NAME_TITLE_KEYS = {
   'reset-verify': 'reset.verify.title',
   'reset-complete': 'reset.complete.title',
   register: 'signup.title',
+  'register-complete': 'signup.complete.title',
 
   'chat-dashboard': 'admin.chatDashboard.title',
   admin: 'admin.title',

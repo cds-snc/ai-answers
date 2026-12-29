@@ -206,6 +206,8 @@ const EMPTY_ALLOWED_SETTINGS = new Set([
   'session.maxActiveSessions',
   'twoFA.templateId',
   'notify.resetTemplateId',
+  'notify.signupTemplateId',
+  'notify.signupExistsTemplateId',
 ]);
 
 class SettingsServiceClass {

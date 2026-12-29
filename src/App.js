@@ -10,6 +10,7 @@ import ScenarioOverridesPage from './pages/ScenarioOverridesPage.js';
 import BatchPage from './pages/BatchPage.js';
 import ChatViewer from './pages/ChatViewer.js';
 import RegisterPage from './pages/RegisterPage.js';
+import RegisterCompletePage from './pages/RegisterCompletePage.js';
 import LoginPage from './pages/LoginPage.js';
 import LogoutPage from './pages/LogoutPage.js';
 import ResetRequestPage from './pages/ResetRequestPage.js';
@@ -410,6 +411,8 @@ export default function App() {
       { path: '/fr/reinitialisation-reussie', element: <ResetCompletePage lang="fr" />, handle: { titleKey: 'reset.complete.title' } },
       { path: '/en/register', element: <RegisterPage lang="en" />, handle: { titleKey: 'signup.title' } },
       { path: '/fr/s-inscrire', element: <RegisterPage lang="fr" />, handle: { titleKey: 'signup.title' } },
+      { path: '/en/register-complete', element: <RegisterCompletePage lang="en" />, handle: { titleKey: 'signup.complete.title' } },
+      { path: '/fr/finaliser-inscription', element: <RegisterCompletePage lang="fr" />, handle: { titleKey: 'signup.complete.title' } },
       { path: '/en/logout', element: <LogoutPage lang="en" /> },
       { path: '/fr/deconnexion', element: <LogoutPage lang="fr" /> },
       { path: '*', element: <NotFoundRoute />, handle: { is404: true, titleKey: 'notFound.title', canadaCaTitle: true } }
