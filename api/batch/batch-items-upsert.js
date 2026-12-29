@@ -70,7 +70,7 @@ async function batchItemsUpsertHandler(req, res) {
           const upserted = await BatchItem.findOneAndUpdate(
             { batch: batch._id, rowIndex },
             update,
-            { upsert: true, new: true, setDefaultsOnInsert: true }
+            { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
           );
           console.log(`[batch-items-upsert] upserted item rowIndex=${rowIndex} id=${upserted._id}`);
 

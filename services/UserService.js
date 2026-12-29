@@ -227,7 +227,7 @@ class UserServiceClass {
     const user = await User.findByIdAndUpdate(
       userId,
       updateFields,
-      { new: true, select: Object.keys(PROFILE_FIELDS).join(' ') }
+      { returnDocument: 'after', select: Object.keys(PROFILE_FIELDS).join(' ') }
     ).lean();
     if (!user) throw fail(404, 'User not found');
     return toProfile(user);
@@ -273,7 +273,7 @@ class UserServiceClass {
     const user = await User.findByIdAndUpdate(
       userId,
       updateFields,
-      { new: true, select: ADMIN_USER_FIELDS }
+      { returnDocument: 'after', select: ADMIN_USER_FIELDS }
     );
     if (!user) throw fail(404, 'User not found');
     return user;

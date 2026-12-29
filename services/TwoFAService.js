@@ -154,7 +154,7 @@ async function verifyChallenge({ userId, code } = {}) {
       $or: [{ twoFALockedUntil: null }, { twoFALockedUntil: { $lte: nowDate } }],
     },
     { $inc: { twoFAAttempts: 1 } },
-    { new: true }
+    { returnDocument: 'after' }
   ).select('+twoFACode');
   if (!counted) return { success: false, reason: 'invalid' };
   if (counted.twoFAAttempts > MAX_ATTEMPTS) return { success: false, reason: 'locked' };
@@ -181,7 +181,7 @@ async function verifyChallenge({ userId, code } = {}) {
   const consumed = await User.findOneAndUpdate(
     { _id: user._id, twoFACode: counted.twoFACode },
     { $set: { twoFACode: null, twoFAExpires: null, twoFAAttempts: 0 } },
-    { new: true }
+    { returnDocument: 'after' }
   );
   return consumed ? { success: true, user: consumed } : { success: false, reason: 'invalid' };
 }

@@ -69,7 +69,7 @@ async function chatAssignHandler(req, res) {
         assignedOn: new Date(),
         assignedNotes: (notes || '').trim(),
       },
-      { new: true, select: 'assignedTo assignedBy assignedOn assignedNotes' }
+      { returnDocument: 'after', select: 'assignedTo assignedBy assignedOn assignedNotes' }
     ).lean();
 
     if (!interaction) {

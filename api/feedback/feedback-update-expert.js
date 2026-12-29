@@ -100,7 +100,7 @@ async function feedbackUpdateExpertHandler(req, res) {
     const before = await ExpertFeedback.findOneAndUpdate(
       { _id: ef._id, ...notEditedSince },
       { $set: updates },
-      { new: false, lean: true }
+      { returnDocument: 'before', lean: true }
     );
     if (!before) {
       return conflict();

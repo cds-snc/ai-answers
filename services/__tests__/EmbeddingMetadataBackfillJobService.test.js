@@ -238,7 +238,7 @@ describe('EmbeddingMetadataBackfillJobService', () => {
           leaseUntil: 1,
         },
       },
-      { new: true }
+      { returnDocument: 'after' }
     );
     expect(JobModel.create).not.toHaveBeenCalled();
     expect(service._schedule).toHaveBeenCalledWith(restartedJob._id);

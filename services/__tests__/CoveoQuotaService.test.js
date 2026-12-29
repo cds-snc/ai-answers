@@ -67,7 +67,7 @@ describe('CoveoQuotaService.tryConsume', () => {
       count: { $lt: 3 },
     });
     expect(update).toEqual({ $inc: { count: 1 } });
-    expect(options).toMatchObject({ new: true, lean: true });
+    expect(options).toMatchObject({ returnDocument: 'after', lean: true });
     expect(options.upsert).toBeUndefined();
     expect(updateOneMock).not.toHaveBeenCalled();
   });

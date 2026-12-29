@@ -116,7 +116,7 @@ describe('ScenarioOverrideService', () => {
     expect(scenarioModelMock.findOneAndUpdate).toHaveBeenCalledWith(
       { userId: '64fec1000000000000000001', departmentKey: 'HC-SC', updatedAt: { $exists: false } },
       { $set: { overrideText: 'updated', enabled: true }, $setOnInsert: { userId: '64fec1000000000000000001', departmentKey: 'HC-SC' } },
-      { new: true, upsert: true, lean: true }
+      { returnDocument: 'after', upsert: true, lean: true }
     );
     expect(result).toEqual(record);
     expect(invalidateSpy).toHaveBeenCalledWith('64fec1000000000000000001', 'HC-SC');
@@ -151,7 +151,7 @@ describe('ScenarioOverrideService', () => {
     expect(scenarioModelMock.findOneAndUpdate).toHaveBeenCalledWith(
       { userId: '64fec1000000000000000001', departmentKey: 'HC-SC', updatedAt: new Date(expectedUpdatedAt) },
       { $set: { overrideText: 'updated', enabled: true } },
-      { new: true, lean: true }
+      { returnDocument: 'after', lean: true }
     );
   });
 

@@ -7,10 +7,10 @@ vi.mock('../services/GCNotifyService.js', () => ({ default: { sendEmail: vi.fn()
 
 import dbConnect from '../api/db/db-connect.js';
 import { User } from '../models/user.js';
-import passport from '../config/passport.js';
+import passport, { MAX_LOGIN_ATTEMPTS } from '../config/passport.js';
 import resetPasswordHandler from '../api/auth/auth-reset-password.js';
 import { hashResetToken } from '../api/auth/reset-token.js';
-import TwoFAService from '../services/TwoFAService.js';
+import TwoFAService, { MAX_ATTEMPTS } from '../services/TwoFAService.js';
 import TrustedDeviceService from '../services/TrustedDeviceService.js';
 import GCNotifyService from '../services/GCNotifyService.js';
 import { SettingsService } from '../services/SettingsService.js';
@@ -36,6 +36,21 @@ describe('sign-in with hidden credential fields', () => {
     await User.create({ email: EMAIL, password: PASSWORD });
     expect((await signIn(EMAIL, PASSWORD)).user).toBeTruthy();
     expect((await signIn(EMAIL, 'wrong-password')).info.message).toBe('Invalid credentials');
+  });
+
+  it('locks the account from the attempt count returned after the increment', async () => {
+    // findOneAndUpdate must return the document after $inc. The pre-update
+    // count never reaches MAX_LOGIN_ATTEMPTS, so a before-return would leave
+    // the account unlocked.
+    await User.create({ email: EMAIL, password: PASSWORD });
+    for (let i = 0; i < MAX_LOGIN_ATTEMPTS; i += 1) {
+      const { user, info } = await signIn(EMAIL, 'wrong-password');
+      expect(user).toBe(false);
+      expect(info.message).toBe('Invalid credentials');
+    }
+    const saved = await User.findOne({ email: EMAIL });
+    expect(saved.loginAttempts).toBe(0);
+    expect(saved.loginLockedUntil.getTime()).toBeGreaterThan(Date.now());
   });
 
   it('refuses a user restored without a password, without throwing', async () => {
@@ -85,6 +100,24 @@ describe('2FA with hidden credential fields', () => {
     expect(first.user.email).toBe(EMAIL);
     const second = await TwoFAService.verifyChallenge({ userId: user._id.toString(), code });
     expect(second).toEqual({ success: false, reason: 'invalid' });
+  });
+
+  it('locks after the configured number of wrong codes', async () => {
+    // The lock decision reads twoFAAttempts from the post-increment document.
+    // Returning the pre-update count would stay under MAX_ATTEMPTS here.
+    const user = await User.create({ email: EMAIL, password: PASSWORD });
+    GCNotifyService.sendEmail.mockResolvedValue({ success: true });
+    await TwoFAService.sendChallenge({ userId: user._id.toString() });
+    const code = GCNotifyService.sendEmail.mock.calls[0][0].personalisation.verify_code;
+    const wrong = code === '000000' ? '111111' : '000000';
+    let last;
+    for (let i = 0; i < MAX_ATTEMPTS; i += 1) {
+      last = await TwoFAService.verifyChallenge({ userId: user._id.toString(), code: wrong });
+    }
+    expect(last).toEqual({ success: false, reason: 'locked' });
+    const saved = await User.findById(user._id);
+    expect(saved.twoFAAttempts).toBe(0);
+    expect(saved.twoFALockedUntil.getTime()).toBeGreaterThan(Date.now());
   });
 });
 
