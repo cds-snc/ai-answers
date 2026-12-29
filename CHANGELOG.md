@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.222.1](https://github.com/cds-snc/ai-answers/compare/v1.222.0...v1.222.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* bump vite to 8.3.8 for CVE-2026-140097 ([51813ee](https://github.com/cds-snc/ai-answers/commit/51813ee3236667cf414792b70c08d725f0a8b12a))
+* bump vite to 8.3.8 for CVE-2026-140097 ([c17b9a0](https://github.com/cds-snc/ai-answers/commit/c17b9a0973ef34771e42ea7c7337214785b60ab1))
+
 ## [1.222.0](https://github.com/cds-snc/ai-answers/compare/v1.221.0...v1.222.0) (2026-12-24)
 
 
