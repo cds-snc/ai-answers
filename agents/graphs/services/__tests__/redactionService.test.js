@@ -307,7 +307,7 @@ describe('RedactionService', () => {
 
         const result = redactionService.redactText('Check my website at https://vaticanize.ca/', 'en');
         expect(result.redactedText).not.toContain('https://vaticanize.ca/');
-        expect(result.redactedText).toContain('#');
+        expect(result.redactedText).toContain('###');
         expect(result.redactedText).not.toContain('XXX');
         expect(result.redactedItems).toEqual(expect.arrayContaining([
             expect.objectContaining({ type: 'manipulation' }),
@@ -331,6 +331,7 @@ describe('RedactionService', () => {
             );
             expect(result.redactedItems.some(i => i.type === 'private')).toBe(false);
             expect(result.redactedText).not.toMatch(/https?:\/\//);
+            expect(result.redactedText).toContain('###');
         }
     });
 
@@ -367,12 +368,22 @@ describe('RedactionService', () => {
             expect.objectContaining({ type: 'manipulation' }),
             expect.objectContaining({ type: 'private' }),
         ]));
-        expect(result.redactedText).toContain('#');
+        expect(result.redactedText).toContain('###');
         expect(result.redactedText).toContain('XXX');
         expect(result.redactedText).not.toContain('https://example.com/page');
         expect(result.redactedText).not.toContain('user@example.com');
         // Manipulation outranks PI, so dashboards count this as a manipulation block.
         expect(primaryBlockTypeFromItems(result.redactedItems)).toBe(BLOCK_TYPE.MANIPULATION);
+    });
+
+    it('masks a long pasted URL as ###', async () => {
+        SettingsService.get.mockReturnValue('');
+        await redactionService.initialize('en');
+
+        const longUrl = `https://example.com/${'a'.repeat(120)}`;
+        const result = redactionService.redactText(`Please see ${longUrl} for details`, 'en');
+        expect(result.redactedText).toBe('Please see ### for details');
+        expect(result.redactedItems.some(i => i.type === 'private')).toBe(false);
     });
 
     // --- Location Identifiers (from Privacy approach doc) ---
