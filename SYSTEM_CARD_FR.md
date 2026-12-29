@@ -114,7 +114,7 @@ Trois éléments de ce flux distinguent Réponses IA d'un agent conversationnel 
 1. **Initialisation** : Configure le chronométrage et le suivi de l'état.
 2. **Validation de requête courte** (Programmatique) : Bloque les requêtes trop courtes pour être significatives.
 3. **Blocage de question en deux étapes** :
-   - **Étape 1** (Programmatique) : Blocage basé sur motifs pour la profanité, les menaces et les renseignements personnels courants.
+   - **Étape 1** (Programmatique) : Blocage basé sur motifs pour la profanité, les menaces, la manipulation (y compris les liens collés) et les renseignements personnels courants.
    - **Étape 2** (IA - Azure OpenAI GPT-4o, région Canada Est) : L'IA détecte les renseignements personnels qui ont échappé au filtrage ; la question est alors bloquée (voir Risques de vie privée et de protection des données).
 4. **Traduction** (IA - mini modèle configurable) : Détecte la langue et traduit en anglais pour le traitement. Les listes de mots de protection sont ensuite réappliquées au texte anglais et, pour les langues sources autres que l'anglais ou le français, la détection des renseignements personnels par l'IA est exécutée une seconde fois — une menace ou un renseignement personnel écrit dans une autre langue peut n'être reconnaissable qu'une fois traduit.
 5. **Vérification des réponses vérifiées instantanées** (IA - similarité vectorielle et reclassement) : Cherche une question déjà répondue, notée 100/100 par un expert, qui correspond de très près à la nouvelle, et sert cette réponse vérifiée directement. Présent uniquement dans certaines variantes de graphe, pas dans le pipeline de production.
@@ -170,6 +170,7 @@ Trois éléments de ce flux distinguent Réponses IA d'un agent conversationnel 
 **Stratégies d'atténuation :**
 - **Blocage de contenu** : La profanité, le langage discriminatoire, les menaces et les tentatives de manipulation (listes de mots configurables par les administrateurs via la page Paramètres) sont détectés immédiatement ou par les mesures de protection Azure initiales et bloqués.
 - **Prévention de l'injection d'invite** : Les codes, mots-clés et autres techniques courantes d'injection d'invite sont bloqués.
+- **Liens collés** : Une question qui contient une adresse Web avec :// (par exemple http:// ou https://) est bloquée. Posez la question de nouveau sans le lien.
 - **Application de la portée** : Limitation stricte au contenu provenant du gouvernement du Canada.
 - **Longueur des conversations** : 3 questions par conversation. Le serveur refuse une 4e question dans la même conversation. Plus une conversation est longue, moins l'IA suit ses instructions de façon fiable, et moins les réponses sont exactes. Des conversations courtes limitent aussi la manipulation.
 - **Limites de caractères** : La limite de 260 caractères par question aide à prévenir l'injection d'invite et force des questions plus claires.

@@ -114,7 +114,7 @@ Three things in this flow set AI Answers apart from a general-purpose chatbot.
 1. **Initialization**: Set up timing and state tracking.
 2. **Short query validation** (Programmatic): Block queries that are too short to be meaningful.
 3. **Two-stage question blocking**:
-   - **Stage 1** (Programmatic): Pattern-based blocking for profanity, threats, and common PI.
+   - **Stage 1** (Programmatic): Pattern-based blocking for profanity, threats, manipulation (including pasted links), and common PI.
    - **Stage 2** (AI - Azure OpenAI GPT-4o, Canada East region): AI detects personal information that slipped through; question is then blocked (see Privacy and data protection risks).
 4. **Translation** (AI - configurable mini model): Detects language and translates to English for processing. The word-list guardrails then re-run on the English text, and for source languages other than English or French the AI personal-information check runs a second time — a threat or personal detail written in another language may only be recognizable once translated.
 5. **Instant verified answer check** (AI - vector similarity and reranking): Looks for a past question, rated 100/100 by an expert, that very closely matches the new one, and serves that verified answer directly. Only present in certain graph variants, not in the production pipeline.
@@ -170,6 +170,7 @@ Three things in this flow set AI Answers apart from a general-purpose chatbot.
 **Mitigation strategies:**
 - **Content blocking**: Profanity, discriminatory language, threats, and manipulation attempts (word lists configurable by admins via Settings page) are detected immediately or by the initial Azure guardrails and blocked.  
 - **Prompt injection prevention**: Codes, keywords and other common prompt injection techniques are blocked.
+- **Pasted links**: A question that contains a web address with :// (for example http:// or https://) is blocked. Ask the question again without the link.
 - **Scope enforcement**: Strict limitation to Government of Canada sourced content.
 - **Conversation length**: 3 questions per conversation. The server refuses a 4th question in the same conversation. The longer a conversation runs, the less reliably the AI follows its instructions, so answers become less accurate. Short conversations also limit manipulation.
 - **Character limits**: 260 character limit per question helps prevent prompt injection and force clearer questions.

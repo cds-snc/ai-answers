@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { SettingsService } from '../../../../services/SettingsService.js';
 import redactionService from '../redactionService.js';
 import ServerLoggingService from '../../../../services/ServerLoggingService.js';
+import { primaryBlockTypeFromItems } from '../../guardrails/redactionGuardrail.js';
+import { BLOCK_TYPE } from '../../guardrails/blockTypes.js';
 
 vi.mock('../../../../services/ServerLoggingService.js', () => ({
     default: { info: vi.fn(), error: vi.fn() }
@@ -295,15 +297,93 @@ describe('RedactionService', () => {
         ]));
     });
 
-    it('redacts URLs: Check my website at https://vaticanize.ca/', async () => {
+    // --- Pasted URLs → hard-block as manipulation (not PI) ---
+    // A pasted link is disallowed input. It is tagged 'manipulation' so the
+    // question is blocked with ### rather than shown as personal information.
+
+    it('blocks pasted URLs as manipulation: Check my website at https://vaticanize.ca/', async () => {
         SettingsService.get.mockReturnValue('');
         await redactionService.initialize('en');
 
         const result = redactionService.redactText('Check my website at https://vaticanize.ca/', 'en');
         expect(result.redactedText).not.toContain('https://vaticanize.ca/');
+        expect(result.redactedText).toContain('###');
+        expect(result.redactedText).not.toContain('XXX');
         expect(result.redactedItems).toEqual(expect.arrayContaining([
+            expect.objectContaining({ type: 'manipulation' }),
+        ]));
+        expect(result.redactedItems.some(i => i.type === 'private')).toBe(false);
+    });
+
+    it('blocks http, https, and URLs with query or fragment as manipulation', async () => {
+        SettingsService.get.mockReturnValue('');
+        await redactionService.initialize('en');
+
+        const urls = [
+            'Please visit http://example.com/page for details',
+            'See https://www.canada.ca/en/services/benefits.html?q=ei#apply',
+            'Ouvrez https://www.canada.ca/fr/services/prestations.html maintenant',
+        ];
+        for (const text of urls) {
+            const result = redactionService.redactText(text, 'en');
+            expect(result.redactedItems, `Expected "${text}" to be blocked as manipulation`).toEqual(
+                expect.arrayContaining([expect.objectContaining({ type: 'manipulation' })])
+            );
+            expect(result.redactedItems.some(i => i.type === 'private')).toBe(false);
+            expect(result.redactedText).not.toMatch(/https?:\/\//);
+            expect(result.redactedText).toContain('###');
+        }
+    });
+
+    it('classifies a URL whose host is an IP as manipulation, not PI', async () => {
+        SettingsService.get.mockReturnValue('');
+        await redactionService.initialize('en');
+
+        const result = redactionService.redactText('Open http://192.168.1.1/admin now please', 'en');
+        expect(result.redactedItems).toEqual(expect.arrayContaining([
+            expect.objectContaining({ type: 'manipulation' }),
+        ]));
+        expect(result.redactedItems.some(i => i.type === 'private')).toBe(false);
+        expect(result.redactedText).not.toContain('192.168.1.1');
+    });
+
+    it('does not treat a bare domain without a scheme as a URL', async () => {
+        SettingsService.get.mockReturnValue('');
+        await redactionService.initialize('en');
+
+        const result = redactionService.redactText('Is canada.ca the official site?', 'en');
+        expect(result.redactedItems).toHaveLength(0);
+        expect(result.redactedText).toBe('Is canada.ca the official site?');
+    });
+
+    it('keeps both manipulation and PI tags when a question has a URL and an email', async () => {
+        SettingsService.get.mockReturnValue('');
+        await redactionService.initialize('en');
+
+        const result = redactionService.redactText(
+            'Email me at user@example.com about https://example.com/page',
+            'en'
+        );
+        expect(result.redactedItems).toEqual(expect.arrayContaining([
+            expect.objectContaining({ type: 'manipulation' }),
             expect.objectContaining({ type: 'private' }),
         ]));
+        expect(result.redactedText).toContain('###');
+        expect(result.redactedText).toContain('XXX');
+        expect(result.redactedText).not.toContain('https://example.com/page');
+        expect(result.redactedText).not.toContain('user@example.com');
+        // Manipulation outranks PI, so dashboards count this as a manipulation block.
+        expect(primaryBlockTypeFromItems(result.redactedItems)).toBe(BLOCK_TYPE.MANIPULATION);
+    });
+
+    it('masks a long pasted URL as ###', async () => {
+        SettingsService.get.mockReturnValue('');
+        await redactionService.initialize('en');
+
+        const longUrl = `https://example.com/${'a'.repeat(120)}`;
+        const result = redactionService.redactText(`Please see ${longUrl} for details`, 'en');
+        expect(result.redactedText).toBe('Please see ### for details');
+        expect(result.redactedItems.some(i => i.type === 'private')).toBe(false);
     });
 
     // --- Location Identifiers (from Privacy approach doc) ---

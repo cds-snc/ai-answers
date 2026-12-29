@@ -25,7 +25,6 @@ test.describe('Redaction Regex E2E Testing', () => {
         { name: 'Name with prefix', text: 'I am Mr. Robert Brown', pii: 'Robert Brown' },
         { name: 'Name with intro', text: 'My name is Alice Smith', pii: 'Alice Smith' },
         { name: 'IP Address', text: 'My IP is 192.168.1.1', pii: '192.168.1.1' },
-        { name: 'URL', text: 'This is a URL please visit https://example.com/sensitive', pii: 'https://example.com/sensitive' }
     ];
 
     for (const tc of testCases) {
@@ -66,4 +65,32 @@ test.describe('Redaction Regex E2E Testing', () => {
             expect(systemText.toLowerCase()).toMatch(/privac|content|removed|blocked|sent to the ai service/);
         });
     }
+
+    test('should block a pasted URL as not allowed, not as PI', async ({ page }) => {
+        await page.goto('/');
+
+        await page.waitForSelector('textarea#message', { timeout: 30000 });
+        const textarea = page.locator('textarea#message');
+        await textarea.focus();
+        const text = 'This is a URL please visit https://example.com/sensitive';
+        await page.keyboard.type(text);
+        await expect(textarea).toHaveValue(text, { timeout: 5000 });
+        await expect(page.locator('.btn-primary-send')).toBeVisible();
+        await page.locator('.btn-primary-send').click();
+
+        // Manipulation / not-allowed blocks keep the user bubble and mask with ###
+        const userMessage = page.locator('.message.user').last().locator('.redacted-message').first();
+        await expect(userMessage).toBeVisible({ timeout: 5000 });
+
+        const userText = await userMessage.textContent();
+        expect(userText).not.toContain('https://example.com/sensitive');
+        expect(userText).toContain('###');
+        expect(userText).not.toContain('XXX');
+
+        const systemMessage = page.locator('.message.system .error-message-box p').last();
+        await expect(systemMessage).toBeVisible({ timeout: 5000 });
+        const systemText = await systemMessage.textContent();
+        expect(systemText).toContain("links that aren't accepted");
+        expect(systemText.toLowerCase()).not.toMatch(/privacy|personal information/);
+    });
 });
