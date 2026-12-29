@@ -74,6 +74,11 @@ Runs `scripts/start-quick.js` which:
 2. Seeds default users: `admin@admin.com` / `admin`, `partner@example.com` / `partner`
 3. Starts backend (port 3001) and frontend (port 3000)
 
+Sign in with the seeded users. Signing up a new account sends a GC Notify email, so locally
+it needs `GC_NOTIFY_API_KEY` plus `GC_NOTIFY_SIGNUP_TEMPLATE_ID` and
+`GC_NOTIFY_SIGNUP_EXISTS_TEMPLATE_ID` (or the matching settings); without them, sign-up shows
+an error. See [admin-and-auth.md](admin-and-auth.md#accounts).
+
 ### Full dev
 
 ```bash

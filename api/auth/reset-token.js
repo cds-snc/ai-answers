@@ -2,6 +2,7 @@ import crypto from 'crypto';
 
 // Password reset links carry a random token (F6 in docs/plans/auth-hardening.md).
 // The database holds only its hash, with an expiry, until the reset succeeds.
+// Sign-up links (api/auth/auth-signup.js) use the same tokens with a longer life.
 
 // How long a link works after it is sent. Checked when the new password is
 // submitted, so it has to cover delivery plus choosing a password. The token
@@ -13,12 +14,12 @@ export function hashResetToken(token) {
   return crypto.createHash('sha256').update(token).digest('hex');
 }
 
-export function createResetToken() {
+export function createResetToken(ttlMs = RESET_TOKEN_TTL_MS) {
   const token = crypto.randomBytes(32).toString('base64url');
   return {
     token,
     tokenHash: hashResetToken(token),
-    expiresAt: new Date(Date.now() + RESET_TOKEN_TTL_MS),
+    expiresAt: new Date(Date.now() + ttlMs),
   };
 }
 

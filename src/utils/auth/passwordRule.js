@@ -1,5 +1,5 @@
 // The one password rule, shared by the sign-up and reset pages (checks before
-// sending) and the server (api/auth/auth-signup.js, auth-reset-password.js),
+// sending) and the server (api/auth/auth-signup-complete.js, auth-reset-password.js),
 // so a direct API call can't set a password the pages would refuse.
 //
 // NIST SP 800-63B: a minimum length and no composition rules. No maximum:

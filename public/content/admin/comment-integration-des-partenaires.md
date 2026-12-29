@@ -22,7 +22,7 @@ L'essentiel du travail est l'évaluation, et les 3 autres découlent de ce qu'el
 
 ## Se préparer
 
-1. Créez un compte. Il doit être approuvé avant que vous puissiez l'utiliser : faites-le à l'avance.
+1. Créez un compte. Nous vous enverrons par courriel un lien pour choisir votre mot de passe. Le compte doit être approuvé avant que vous puissiez l'utiliser : faites-le à l'avance.
 2. Connectez-vous toujours avant de commencer. Les évaluations d'expert ne peuvent être faites que si vous êtes connecté.
 3. Le menu partenaire contient tout ce dont vous avez besoin, dans cet ordre :
    - **Utiliser Réponses IA avec les options d'évaluation** : Poser vos questions et évaluer les réponses au fur et à mesure.

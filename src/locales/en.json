@@ -1242,6 +1242,10 @@
     "submitting": "Creating account...",
     "pendingReceived": "We've received your account request.",
     "pendingActivation": "An administrator will contact you once your account is activated and you can sign in.",
+    "intro": "Enter your email address. We'll send you a link to choose your password.",
+    "sendLink": "Send link",
+    "checkEmail": "Check your email for the next step.",
+    "checkEmailDetail": "The email can take a few minutes to arrive. If it doesn't, check your junk mail folder. You can ask again in 15 minutes.",
     "complete": {
       "title": "Finish creating your account",
       "invalid": "This link is incomplete. Copy the full link from your email, or start again to get a new link.",

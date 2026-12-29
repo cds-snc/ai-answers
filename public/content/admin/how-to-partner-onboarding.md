@@ -22,7 +22,7 @@ Most of the work is evaluation, and the other 3 fall out of what evaluation turn
 
 ## Get set up
 
-1. Sign up for an account. It has to be approved before you can use it, so do this ahead of time.
+1. Sign up for an account. We'll email you a link to choose your password. The account has to be approved before you can use it, so do this ahead of time.
 2. Always sign in before you start. Expert evaluations can only be done when you are signed in.
 3. The partner menu has everything you need, in this order:
    - **Use AI Answers with evaluation options**: Ask your questions and evaluate the answers as they come back.

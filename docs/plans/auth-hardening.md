@@ -1,6 +1,6 @@
 # Plan: Harden admin sign-up, sign-in, password reset and two-factor authentication
 
-Status (2026-12-17): merged: Phase 1 (PR #1939), the Phase 1 clean-up PR (#1948), the F5 fix (#1966), Phase 2 PR A (#1970), "Remember this device" (#1972), the F6 token change (#1980) and the F7 quick fix (#2060). Phase 2 PR B1 (email verification) ships as two PRs (2026-12-17): B1a, the link page and its endpoint, not reachable yet, built on branch `auth-hardening-signup-verify`, not yet merged; then B1b, the switch to email-first sign-up, built and waiting for B1a to merge. B1b needs two new GC Notify templates; B1a adds their Settings fields, so they can be set before B1b ships. Phase 2 PR C, the sign-up request clean-up job and Phase 3 are not started; PR B2 (account clean-up) was dropped. 2FA is on in staging for testing and stays off in production until every item in "Before turning 2FA on in production" is done. Priority reduced by the VPN/firewall setup; see the deployment context section. Findings are from reading the code (not exploited against a
+Status (2026-12-17): merged: Phase 1 (PR #1939), the Phase 1 clean-up PR (#1948), the F5 fix (#1966), Phase 2 PR A (#1970), "Remember this device" (#1972), the F6 token change (#1980) and the F7 quick fix (#2060). Phase 2 PR B1 (email verification) ships as two PRs (2026-12-17): B1a, the link page and its endpoint, not reachable yet, PR #2134 on branch `auth-hardening-signup-verify`, not yet merged; then B1b, the switch to email-first sign-up, stacked on it on branch `auth-hardening-signup-switch`, not yet merged. B1b needs two new GC Notify templates; B1a adds their Settings fields, so they can be set before B1b ships. Phase 2 PR C, the sign-up request clean-up job and Phase 3 are not started; PR B2 (account clean-up) was dropped. 2FA is on in staging for testing and stays off in production until every item in "Before turning 2FA on in production" is done. Priority reduced by the VPN/firewall setup; see the deployment context section. Findings are from reading the code (not exploited against a
 running system). Read `docs/coding-agent-docs/admin-and-auth.md` for how auth works today.
 
 Standards this follows: OWASP ASVS v4 §2 (authentication) and §3 (sessions), OWASP
@@ -455,12 +455,12 @@ Split into three PRs (decided 2026-10-26):
     works.
   - The password field now has an "At least 8 characters" hint linked to it.
 - **PR B was split (2026-12-17) into B1 and B2; B2 was then dropped (see below).**
-- **PR B1** (2026-12-17), split into two PRs merged one after the other, not stacked:
-  - **B1a, branch `auth-hardening-signup-verify`, not yet merged:** the `SignupRequest` model,
+- **PR B1** (2026-12-17), split into two stacked PRs; B1a merges first:
+  - **B1a, PR #2134, branch `auth-hardening-signup-verify`, not yet merged:** the `SignupRequest` model,
     `auth-signup-complete.js`, RegisterCompletePage and its route, and the two template
     fields in Settings. Sign-up is unchanged: nothing creates a `SignupRequest` yet, so no link
     reaches the new page. Deploying it lets the template IDs be set before B1b.
-  - **B1b, built, opened once B1a merges:** the email-only `auth-signup.js` and RegisterPage,
+  - **B1b, branch `auth-hardening-signup-switch`, stacked on B1a, not yet merged:** the email-only `auth-signup.js` and RegisterPage,
     and the system card, how-to and developer doc changes. Until B1b merges, the first-admin
     logic exists in both handlers; B1b removes the old copy.
 
