@@ -170,7 +170,7 @@ Three things in this flow set AI Answers apart from a general-purpose chatbot.
 **Mitigation strategies:**
 - **Content blocking**: Profanity, discriminatory language, threats, and manipulation attempts (word lists configurable by admins via Settings page) are detected immediately or by the initial Azure guardrails and blocked.  
 - **Prompt injection prevention**: Codes, keywords and other common prompt injection techniques are blocked.
-- **Pasted links**: A question that contains a web address starting with http:// or https:// is blocked. Ask the question again without the link.
+- **Pasted links**: A question that contains a web address with :// (for example http:// or https://) is blocked. Ask the question again without the link.
 - **Scope enforcement**: Strict limitation to Government of Canada sourced content.
 - **Conversation length**: 3 questions per conversation. The server refuses a 4th question in the same conversation. The longer a conversation runs, the less reliably the AI follows its instructions, so answers become less accurate. Short conversations also limit manipulation.
 - **Character limits**: 260 character limit per question helps prevent prompt injection and force clearer questions.
