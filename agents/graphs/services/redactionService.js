@@ -129,10 +129,10 @@ class RedactionService {
     const pairedTagPattern = /<([a-zA-Z][a-zA-Z0-9-]*)\b[^>]*>[\s\S]*?<\/\1\s*>/gi;
     applyPattern(pairedTagPattern, match => '#'.repeat(match.length), 'manipulation');
 
-    // Pasted URLs. A visitor has no legitimate reason to drop a link into the
-    // question — the chat cannot fetch arbitrary pages they paste, and a URL
-    // is a common prompt-injection / redirect vector. Tagged 'manipulation'
-    // so processRedaction hard-blocks them and the UI shows ### (not accepted)
+    // Pasted URLs. A :// link in the question is disallowed input: page context
+    // comes from the referring URL, and a pasted URL is a common
+    // prompt-injection / redirect vector. Tagged 'manipulation' so
+    // processRedaction hard-blocks them and the UI shows ### (not accepted)
     // rather than the PI path (XXX). Runs before the PI patterns so a URL
     // whose host is an IP is classified as a URL, not as an IP address.
     const urlPattern = /([^\s:/?#]+):\/\/([^/?#\s]*)([^?#\s]*)(\?([^#\s]*))?(#([^\s]*))?/g;
