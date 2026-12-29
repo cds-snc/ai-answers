@@ -271,7 +271,7 @@ profanity become `###`. That way the user can see which part was rejected and re
 #### Stage 1: Pattern-Based Blocking (No AI)
 - Profanity detection → block question
 - Threat detection → block question
-- Manipulation patterns → block question
+- Manipulation patterns (word lists, scanner probes, paired tags, pasted URLs) → block question
 - Basic PI patterns (phone numbers, emails, 9-digit numbers) → block question
 
 **Files:**
