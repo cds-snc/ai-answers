@@ -41,10 +41,10 @@ export const MOCK_METRICS = {
     harmful:          { total: 0,   en: 0,  fr: 0  },
   },
   publicFeedbackTotals: {
-    totalQuestionsWithFeedback: 156,
-    yes: 112, no: 44,
-    enYes: 78, enNo: 31,
-    frYes: 34, frNo: 13,
+    totalQuestionsWithFeedback: 159,
+    yes: 112, no: 47,
+    enYes: 78, enNo: 32,
+    frYes: 34, frNo: 15,
   },
   publicFeedbackReasons: {
     yes: {
@@ -60,6 +60,7 @@ export const MOCK_METRICS = {
       '8':  { en: 5,  fr: 2, total: 7  },  // confusing
       '9':  { en: 3,  fr: 1, total: 4  },  // irrelevant
       '10': { en: 1,  fr: 0, total: 1  },  // brokenLink
+      '11': { en: 1,  fr: 2, total: 3  },  // languageQuality
     },
   },
   byDepartment: {

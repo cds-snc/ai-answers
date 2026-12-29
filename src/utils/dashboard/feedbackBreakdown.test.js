@@ -128,6 +128,14 @@ describe('buildFeedbackReasonsData', () => {
     ]);
   });
 
+  it('shows languageQuality as a negative reason before brokenLink and other-no', () => {
+    const rows = buildFeedbackReasonsData({
+      no: { '6': { en: 1, fr: 0, total: 1 }, '10': { en: 1, fr: 0, total: 1 }, '11': { en: 1, fr: 1, total: 2 } },
+    }, t);
+    expect(rows.map(r => r.name)).toEqual(['languageQuality', 'brokenLink', 'otherNo']);
+    expect(rows.map(r => r.positive)).toEqual([false, false, false]);
+  });
+
   it('drops zero-count reasons', () => {
     const rows = buildFeedbackReasonsData({ yes: { '1': { en: 0, fr: 0, total: 0 } }, no: { '6': { en: 1, fr: 0, total: 1 } } }, t);
     expect(rows.map(r => r.name)).toEqual(['otherNo']);
